@@ -1,0 +1,1007 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
+  <title>水果忍者</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #2c1810;
+      font-family: "PingFang SC", "Microsoft YaHei", system-ui, -apple-system, sans-serif;
+      touch-action: none;
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      cursor: crosshair;
+    }
+
+    .hud {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      padding: 18px 24px;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      pointer-events: none;
+      z-index: 10;
+    }
+
+    .score-box {
+      color: #fff6e5;
+      text-shadow: 0 3px 8px rgba(0, 0, 0, 0.55);
+    }
+
+    .score-label {
+      font-size: 14px;
+      opacity: 0.85;
+      letter-spacing: 1px;
+    }
+
+    .score-value {
+      font-size: 46px;
+      font-weight: 800;
+      line-height: 1.05;
+      color: #ffd54f;
+      transition: transform 0.12s ease;
+    }
+
+    .score-value.bump {
+      transform: scale(1.22);
+    }
+
+    .best-score {
+      margin-top: 4px;
+      font-size: 13px;
+      color: #f3e0c2;
+      opacity: 0.85;
+    }
+
+    .right-hud {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .lives {
+      display: flex;
+      gap: 8px;
+      font-size: 30px;
+      filter: drop-shadow(0 3px 6px rgba(0, 0, 0, 0.5));
+    }
+
+    .life {
+      transition: transform 0.2s ease, opacity 0.2s ease;
+    }
+
+    .life.lost {
+      opacity: 0.25;
+      transform: scale(0.8);
+      filter: grayscale(1);
+    }
+
+    .sound-btn {
+      pointer-events: auto;
+      background: rgba(255, 255, 255, 0.14);
+      border: 1px solid rgba(255, 255, 255, 0.25);
+      color: #fff;
+      width: 40px;
+      height: 40px;
+      border-radius: 50%;
+      font-size: 19px;
+      cursor: pointer;
+      display: grid;
+      place-items: center;
+      backdrop-filter: blur(4px);
+      transition: background 0.15s, transform 0.15s;
+    }
+
+    .sound-btn:hover {
+      background: rgba(255, 255, 255, 0.25);
+      transform: scale(1.06);
+    }
+
+    .overlay {
+      position: fixed;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: radial-gradient(circle at center, rgba(44, 24, 16, 0.55), rgba(20, 10, 6, 0.82));
+      z-index: 20;
+      transition: opacity 0.25s ease;
+    }
+
+    .overlay.hidden {
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .panel {
+      text-align: center;
+      padding: 38px 46px;
+      border-radius: 24px;
+      background: rgba(58, 32, 20, 0.92);
+      border: 2px solid rgba(255, 213, 79, 0.35);
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+      color: #fff6e5;
+      max-width: 90vw;
+      min-width: 300px;
+    }
+
+    .panel h1 {
+      font-size: 44px;
+      margin-bottom: 10px;
+      color: #ffd54f;
+      text-shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
+      letter-spacing: 2px;
+    }
+
+    .panel .subtitle {
+      font-size: 16px;
+      color: #f3e0c2;
+      margin-bottom: 24px;
+      line-height: 1.6;
+    }
+
+    .final-score-wrap {
+      margin: 18px 0 24px;
+    }
+
+    .final-score-label {
+      font-size: 14px;
+      opacity: 0.8;
+    }
+
+    .final-score {
+      font-size: 62px;
+      font-weight: 800;
+      color: #ffd54f;
+      line-height: 1.1;
+      text-shadow: 0 4px 14px rgba(0, 0, 0, 0.4);
+    }
+
+    .final-best {
+      margin-top: 6px;
+      font-size: 15px;
+      color: #ffe082;
+    }
+
+    .btn {
+      display: inline-block;
+      padding: 14px 40px;
+      font-size: 20px;
+      font-weight: 700;
+      color: #3a1f0b;
+      background: linear-gradient(180deg, #ffe066 0%, #ffb300 100%);
+      border: none;
+      border-radius: 999px;
+      cursor: pointer;
+      box-shadow: 0 6px 0 #b86f00, 0 12px 24px rgba(0, 0, 0, 0.35);
+      transition: transform 0.1s ease, box-shadow 0.1s ease, filter 0.15s ease;
+    }
+
+    .btn:hover {
+      filter: brightness(1.06);
+      transform: translateY(-2px);
+      box-shadow: 0 8px 0 #b86f00, 0 16px 28px rgba(0, 0, 0, 0.4);
+    }
+
+    .btn:active {
+      transform: translateY(3px);
+      box-shadow: 0 3px 0 #b86f00, 0 6px 12px rgba(0, 0, 0, 0.35);
+    }
+
+    .tip {
+      margin-top: 18px;
+      font-size: 13px;
+      opacity: 0.72;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+  </style>
+</head>
+<body>
+  <canvas id="game"></canvas>
+
+  <div class="hud">
+    <div class="score-box">
+      <div class="score-label">得分</div>
+      <div class="score-value" id="score">0</div>
+      <div class="best-score" id="bestScore">最高分：0</div>
+    </div>
+    <div class="right-hud">
+      <div class="lives" id="lives" aria-label="剩余生命">
+        <span class="life">❤️</span>
+        <span class="life">❤️</span>
+        <span class="life">❤️</span>
+      </div>
+      <button class="sound-btn" id="soundBtn" title="切换音效" aria-label="切换音效">🔊</button>
+    </div>
+  </div>
+
+  <div class="overlay" id="overlay">
+    <div class="panel" id="startPanel">
+      <h1>🍉 水果忍者</h1>
+      <p class="subtitle">滑动鼠标切开从底部抛起的水果<br />漏掉 3 个水果游戏结束</p>
+      <button class="btn" id="startBtn">开始游戏</button>
+      <div class="tip">支持鼠标直接滑动、按住拖动或触屏滑动</div>
+    </div>
+
+    <div class="panel hidden" id="endPanel">
+      <h1>游戏结束</h1>
+      <div class="final-score-wrap">
+        <div class="final-score-label">本局得分</div>
+        <div class="final-score" id="finalScore">0</div>
+        <div class="final-best" id="finalBest">最高分：0</div>
+      </div>
+      <button class="btn" id="restartBtn">重新开始</button>
+    </div>
+  </div>
+
+  <script>
+    (() => {
+      const canvas = document.getElementById("game");
+      const ctx = canvas.getContext("2d");
+
+      const scoreEl = document.getElementById("score");
+      const bestScoreEl = document.getElementById("bestScore");
+      const livesEl = document.getElementById("lives");
+      const soundBtn = document.getElementById("soundBtn");
+      const overlay = document.getElementById("overlay");
+      const startPanel = document.getElementById("startPanel");
+      const endPanel = document.getElementById("endPanel");
+      const finalScoreEl = document.getElementById("finalScore");
+      const finalBestEl = document.getElementById("finalBest");
+      const startBtn = document.getElementById("startBtn");
+      const restartBtn = document.getElementById("restartBtn");
+
+      const MAX_LIVES = 3;
+      const STORAGE_KEY = "fruit_ninja_best_v1";
+
+      const FRUITS = [
+        { name: "西瓜", emoji: "🍉", color: "#2e7d32", inner: "#ff5252", juice: "#ff5252" },
+        { name: "苹果", emoji: "🍎", color: "#e53935", inner: "#fff8e1", juice: "#ef5350" },
+        { name: "橙子", emoji: "🍊", color: "#fb8c00", inner: "#ffe082", juice: "#ffa726" },
+        { name: "柠檬", emoji: "🍋", color: "#fdd835", inner: "#fff9c4", juice: "#ffee58" },
+        { name: "猕猴桃", emoji: "🥝", color: "#7cb342", inner: "#dcedc8", juice: "#9ccc65" },
+        { name: "草莓", emoji: "🍓", color: "#ec407a", inner: "#ffcdd2", juice: "#f06292" },
+        { name: "桃子", emoji: "🍑", color: "#ff8a65", inner: "#ffe0b2", juice: "#ffab91" },
+        { name: "葡萄", emoji: "🍇", color: "#8e24aa", inner: "#e1bee7", juice: "#ab47bc" },
+        { name: "菠萝", emoji: "🍍", color: "#ffb300", inner: "#fff59d", juice: "#ffca28" }
+      ];
+
+      let width = window.innerWidth;
+      let height = window.innerHeight;
+      let dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+      let state = "start"; // "start" | "playing" | "gameover"
+      let score = 0;
+      let bestScore = loadBestScore();
+      let lives = MAX_LIVES;
+      let soundEnabled = true;
+
+      let fruits = [];
+      let halves = [];
+      let particles = [];
+      let floats = [];
+      let trail = [];
+
+      let lastPointer = null;
+      let activePointerId = null;
+      let spawnTimer = 0;
+      let shakeTime = 0;
+      let shakeIntensity = 0;
+      let lastFrameTime = 0;
+      let comboCount = 0;
+      let comboTimer = 0;
+      let bumpTimeout = null;
+
+      let audioCtx = null;
+
+      function loadBestScore() {
+        try {
+          const val = Number(localStorage.getItem(STORAGE_KEY));
+          return Number.isFinite(val) && val > 0 ? val : 0;
+        } catch {
+          return 0;
+        }
+      }
+
+      function saveBestScore(val) {
+        try {
+          localStorage.setItem(STORAGE_KEY, String(val));
+        } catch {
+          // 忽略无痕模式或本地存储禁用错误
+        }
+      }
+
+      function ensureAudio() {
+        if (!soundEnabled) return null;
+        if (!audioCtx) {
+          const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+          if (!AudioContextClass) return null;
+          audioCtx = new AudioContextClass();
+        }
+        if (audioCtx.state === "suspended") {
+          audioCtx.resume().catch(() => {});
+        }
+        return audioCtx;
+      }
+
+      function playSliceSound() {
+        const ac = ensureAudio();
+        if (!ac) return;
+        const now = ac.currentTime;
+
+        // 简短噪声模拟挥刀 + 果汁清脆声
+        const osc = ac.createOscillator();
+        const gain = ac.createGain();
+        osc.type = "triangle";
+        osc.frequency.setValueAtTime(520 + Math.random() * 180, now);
+        osc.frequency.exponentialRampToValueAtTime(160, now + 0.09);
+
+        gain.gain.setValueAtTime(0.16, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.1);
+
+        osc.connect(gain);
+        gain.connect(ac.destination);
+        osc.start(now);
+        osc.stop(now + 0.11);
+      }
+
+      function playMissSound() {
+        const ac = ensureAudio();
+        if (!ac) return;
+        const now = ac.currentTime;
+        const osc = ac.createOscillator();
+        const gain = ac.createGain();
+        osc.type = "sawtooth";
+        osc.frequency.setValueAtTime(180, now);
+        osc.frequency.exponentialRampToValueAtTime(75, now + 0.22);
+
+        gain.gain.setValueAtTime(0.12, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.24);
+
+        osc.connect(gain);
+        gain.connect(ac.destination);
+        osc.start(now);
+        osc.stop(now + 0.25);
+      }
+
+      function playGameOverSound() {
+        const ac = ensureAudio();
+        if (!ac) return;
+        const now = ac.currentTime;
+        [280, 220, 165].forEach((freq, i) => {
+          const osc = ac.createOscillator();
+          const gain = ac.createGain();
+          osc.type = "sine";
+          osc.frequency.setValueAtTime(freq, now + i * 0.12);
+          gain.gain.setValueAtTime(0.14, now + i * 0.12);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.12 + 0.28);
+          osc.connect(gain);
+          gain.connect(ac.destination);
+          osc.start(now + i * 0.12);
+          osc.stop(now + i * 0.12 + 0.3);
+        });
+      }
+
+      function resize() {
+        width = window.innerWidth;
+        height = window.innerHeight;
+        dpr = Math.min(window.devicePixelRatio || 1, 2);
+        canvas.width = Math.floor(width * dpr);
+        canvas.height = Math.floor(height * dpr);
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      }
+
+      function getGravity() {
+        return Math.max(460, Math.min(920, height * 0.85));
+      }
+
+      function getFruitRadius() {
+        return Math.max(30, Math.min(46, Math.min(width, height) * 0.06));
+      }
+
+      function updateHud() {
+        scoreEl.textContent = String(score);
+        bestScoreEl.textContent = `最高分：${bestScore}`;
+        const items = livesEl.querySelectorAll(".life");
+        items.forEach((el, idx) => {
+          el.classList.toggle("lost", idx >= lives);
+        });
+      }
+
+      function bumpScore() {
+        scoreEl.classList.remove("bump");
+        void scoreEl.offsetWidth;
+        scoreEl.classList.add("bump");
+        clearTimeout(bumpTimeout);
+        bumpTimeout = setTimeout(() => scoreEl.classList.remove("bump"), 140);
+      }
+
+      function startGame() {
+        ensureAudio();
+        state = "playing";
+        score = 0;
+        lives = MAX_LIVES;
+        fruits = [];
+        halves = [];
+        particles = [];
+        floats = [];
+        trail = [];
+        lastPointer = null;
+        spawnTimer = 0.35;
+        comboCount = 0;
+        comboTimer = 0;
+        shakeTime = 0;
+
+        updateHud();
+        overlay.classList.add("hidden");
+        startPanel.classList.add("hidden");
+        endPanel.classList.add("hidden");
+      }
+
+      function endGame() {
+        state = "gameover";
+        if (score > bestScore) {
+          bestScore = score;
+          saveBestScore(bestScore);
+        }
+        updateHud();
+        finalScoreEl.textContent = String(score);
+        finalBestEl.textContent = `最高分：${bestScore}`;
+        startPanel.classList.add("hidden");
+        endPanel.classList.remove("hidden");
+        overlay.classList.remove("hidden");
+        lastPointer = null;
+        playGameOverSound();
+      }
+
+      function spawnFruitWave() {
+        const g = getGravity();
+        const rBase = getFruitRadius();
+        const difficulty = Math.min(score / 40, 1);
+        const maxCount = difficulty < 0.25 ? 2 : difficulty < 0.65 ? 3 : 4;
+        const count = Math.random() < 0.35 + difficulty * 0.35
+          ? 2 + Math.floor(Math.random() * (maxCount - 1))
+          : 1;
+
+        for (let i = 0; i < count; i++) {
+          const type = FRUITS[Math.floor(Math.random() * FRUITS.length)];
+          const radius = rBase * (0.9 + Math.random() * 0.22);
+          const margin = Math.max(radius + 36, width * 0.14);
+          const spawnWidth = Math.max(100, width - margin * 2);
+          const x = margin + Math.random() * spawnWidth;
+          const y = height + radius + 12 + i * 24;
+
+          // 最高点控制在屏幕高度 14% ~ 38% 之间，抛物线清晰舒适
+          const apexY = height * (0.14 + Math.random() * 0.24);
+          const rise = Math.max(200, y - apexY);
+          const vy = -Math.sqrt(2 * g * rise);
+
+          // 略微向屏幕中心抛，避免一出来就飞出左右边缘
+          const centerOffset = (width * 0.5 - x) / Math.max(width * 0.5, 1);
+          const vx = centerOffset * (60 + Math.random() * 140) + (Math.random() - 0.5) * 90;
+
+          fruits.push({
+            type,
+            x,
+            y,
+            vx,
+            vy,
+            radius,
+            angle: Math.random() * Math.PI * 2,
+            vAngle: (Math.random() - 0.5) * 4.2,
+            entered: false
+          });
+        }
+      }
+
+      // 计算线段 (x1, y1)-(x2, y2) 到圆心 (cx, cy) 的最短距离平方
+      function distToSegmentSq(px, py, x1, y1, x2, y2) {
+        const dx = x2 - x1;
+        const dy = y2 - y1;
+        const lenSq = dx * dx + dy * dy;
+        if (lenSq === 0) {
+          return (px - x1) * (px - x1) + (py - y1) * (py - y1);
+        }
+        let t = ((px - x1) * dx + (py - y1) * dy) / lenSq;
+        t = Math.max(0, Math.min(1, t));
+        const projX = x1 + t * dx;
+        const projY = y1 + t * dy;
+        return (px - projX) * (px - projX) + (py - projY) * (py - projY);
+      }
+
+      function sliceFruit(fruit, cutAngle) {
+        const nx = -Math.sin(cutAngle);
+        const ny = Math.cos(cutAngle);
+        const splitSpeed = 125 + Math.random() * 55;
+
+        // 生成两半水果（分别沿法线向两侧飞开）
+        for (const side of [-1, 1]) {
+          halves.push({
+            type: fruit.type,
+            x: fruit.x + nx * side * 4,
+            y: fruit.y + ny * side * 4,
+            vx: fruit.vx * 0.7 + nx * side * splitSpeed,
+            vy: fruit.vy * 0.55 - 80 + ny * side * 40,
+            radius: fruit.radius,
+            angle: fruit.angle,
+            cutAngle,
+            spin: 0,
+            vSpin: side * (2.6 + Math.random() * 2.6),
+            side,
+            life: 1
+          });
+        }
+
+        // 生成果汁粒子
+        const particleCount = 12;
+        for (let i = 0; i < particleCount; i++) {
+          const ang = Math.random() * Math.PI * 2;
+          const spd = 80 + Math.random() * 240;
+          particles.push({
+            x: fruit.x,
+            y: fruit.y,
+            vx: Math.cos(ang) * spd + fruit.vx * 0.3,
+            vy: Math.sin(ang) * spd - 60,
+            r: 3 + Math.random() * 6,
+            color: i % 3 === 0 ? fruit.type.inner : fruit.type.juice,
+            life: 0.55 + Math.random() * 0.35,
+            maxLife: 0.9
+          });
+        }
+
+        // 计分与轻连击
+        score += 1;
+        if (score > bestScore) {
+          bestScore = score;
+          saveBestScore(bestScore);
+        }
+
+        if (comboTimer > 0) {
+          comboCount += 1;
+        } else {
+          comboCount = 1;
+        }
+        comboTimer = 0.28;
+
+        let text = "+1";
+        let color = "#fff59d";
+        if (comboCount >= 3) {
+          score += 1;
+          if (score > bestScore) {
+            bestScore = score;
+            saveBestScore(bestScore);
+          }
+          text = `连击 ×${comboCount} +2`;
+          color = "#ffab40";
+          comboCount = 0;
+        }
+
+        floats.push({
+          x: fruit.x,
+          y: fruit.y - fruit.radius * 0.5,
+          text,
+          color,
+          size: text.startsWith("连击") ? 28 : 26,
+          vy: -85,
+          life: 0.75,
+          maxLife: 0.75
+        });
+
+        shakeTime = 0.08;
+        shakeIntensity = 3.5;
+        updateHud();
+        bumpScore();
+        playSliceSound();
+      }
+
+      function handleSliceSegment(x1, y1, x2, y2) {
+        if (state !== "playing") return;
+        const moveDistSq = (x2 - x1) * (x2 - x1) + (y2 - y1) * (y2 - y1);
+        // 避免静止悬停误切
+        if (moveDistSq < 4) return;
+
+        const cutAngle = Math.atan2(y2 - y1, x2 - x1);
+        const remaining = [];
+
+        for (const fruit of fruits) {
+          const hitRadius = fruit.radius * 1.05;
+          if (distToSegmentSq(fruit.x, fruit.y, x1, y1, x2, y2) <= hitRadius * hitRadius) {
+            sliceFruit(fruit, cutAngle);
+          } else {
+            remaining.push(fruit);
+          }
+        }
+        fruits = remaining;
+      }
+
+      function pushTrailPoint(x, y) {
+        const now = performance.now();
+        trail.push({ x, y, t: now });
+        if (trail.length > 26) {
+          trail.shift();
+        }
+      }
+
+      function onPointerDown(e) {
+        if (state !== "playing") return;
+        ensureAudio();
+        activePointerId = e.pointerId;
+        const x = e.clientX;
+        const y = e.clientY;
+        lastPointer = { x, y };
+        pushTrailPoint(x, y);
+      }
+
+      function onPointerMove(e) {
+        if (state !== "playing") return;
+        // 鼠标移动无需按下左键即可挥刀，触屏则跟随按住的手指
+        if (e.pointerType !== "mouse" && e.pointerId !== activePointerId) return;
+
+        const x = e.clientX;
+        const y = e.clientY;
+        if (lastPointer) {
+          handleSliceSegment(lastPointer.x, lastPointer.y, x, y);
+        }
+        lastPointer = { x, y };
+        pushTrailPoint(x, y);
+      }
+
+      function onPointerUp(e) {
+        if (e.pointerId === activePointerId) {
+          activePointerId = null;
+          if (e.pointerType !== "mouse") {
+            lastPointer = null;
+          }
+        }
+      }
+
+      function onPointerLeave() {
+        lastPointer = null;
+        activePointerId = null;
+      }
+
+      function update(dt) {
+        const g = getGravity();
+
+        if (shakeTime > 0) {
+          shakeTime = Math.max(0, shakeTime - dt);
+        }
+
+        if (comboTimer > 0) {
+          comboTimer = Math.max(0, comboTimer - dt);
+          if (comboTimer === 0) comboCount = 0;
+        }
+
+        // 清理过期刀光轨迹
+        const now = performance.now();
+        while (trail.length > 0 && now - trail[0].t > 150) {
+          trail.shift();
+        }
+
+        if (state === "playing") {
+          spawnTimer -= dt;
+          if (spawnTimer <= 0) {
+            spawnFruitWave();
+            const speedup = Math.min(score * 0.012, 0.55);
+            spawnTimer = Math.max(0.65, 1.38 - speedup) + Math.random() * 0.35;
+          }
+        }
+
+        // 更新完整水果
+        const nextFruits = [];
+        for (const f of fruits) {
+          f.vy += g * dt;
+          f.x += f.vx * dt;
+          f.y += f.vy * dt;
+          f.angle += f.vAngle * dt;
+
+          if (f.y - f.radius < height) {
+            f.entered = true;
+          }
+
+          // 曾经进入屏幕后再掉出底部，算漏掉扣命
+          if (f.entered && f.vy > 0 && f.y - f.radius > height + 20) {
+            if (state === "playing") {
+              lives = Math.max(0, lives - 1);
+              updateHud();
+              shakeTime = 0.2;
+              shakeIntensity = 7;
+              playMissSound();
+              floats.push({
+                x: Math.max(55, Math.min(width - 55, f.x)),
+                y: height - 48,
+                text: "漏掉了 -1❤️",
+                color: "#ff6b6b",
+                size: 22,
+                vy: -65,
+                life: 0.95,
+                maxLife: 0.95
+              });
+              if (lives <= 0) {
+                fruits = [];
+                endGame();
+                return;
+              }
+            }
+          } else {
+            nextFruits.push(f);
+          }
+        }
+        fruits = nextFruits;
+
+        // 更新被切开的两半
+        halves = halves.filter((h) => {
+          h.vy += g * 1.1 * dt;
+          h.x += h.vx * dt;
+          h.y += h.vy * dt;
+          h.spin += h.vSpin * dt;
+          h.life -= dt * 0.55;
+          return h.life > 0 && h.y - h.radius < height + 120;
+        });
+
+        // 更新果汁粒子
+        particles = particles.filter((p) => {
+          p.vy += g * 0.75 * dt;
+          p.x += p.vx * dt;
+          p.y += p.vy * dt;
+          p.life -= dt;
+          return p.life > 0;
+        });
+
+        // 更新飘字
+        floats = floats.filter((ft) => {
+          ft.y += ft.vy * dt;
+          ft.vy *= 0.96;
+          ft.life -= dt;
+          return ft.life > 0;
+        });
+      }
+
+      function drawBackground() {
+        const bg = ctx.createRadialGradient(
+          width * 0.5,
+          height * 0.38,
+          Math.min(width, height) * 0.08,
+          width * 0.5,
+          height * 0.5,
+          Math.max(width, height) * 0.78
+        );
+        bg.addColorStop(0, "#6d4026");
+        bg.addColorStop(0.55, "#472716");
+        bg.addColorStop(1, "#24120a");
+        ctx.fillStyle = bg;
+        ctx.fillRect(0, 0, width, height);
+
+        // 极简木板纹理横线
+        ctx.save();
+        ctx.strokeStyle = "rgba(0, 0, 0, 0.16)";
+        ctx.lineWidth = 2;
+        const step = Math.max(76, height / 9);
+        for (let y = step; y < height; y += step) {
+          ctx.beginPath();
+          ctx.moveTo(0, y);
+          ctx.lineTo(width, y);
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+
+      function drawFruitBody(type, radius, angle) {
+        // 柔和阴影
+        ctx.save();
+        ctx.shadowColor = "rgba(0, 0, 0, 0.38)";
+        ctx.shadowBlur = 14;
+        ctx.shadowOffsetY = 8;
+
+        // 外圈彩色圆形
+        const grad = ctx.createRadialGradient(
+          -radius * 0.3,
+          -radius * 0.32,
+          radius * 0.12,
+          0,
+          0,
+          radius
+        );
+        grad.addColorStop(0, "#ffffff55");
+        grad.addColorStop(0.35, type.color);
+        grad.addColorStop(1, type.color);
+
+        ctx.beginPath();
+        ctx.arc(0, 0, radius, 0, Math.PI * 2);
+        ctx.fillStyle = grad;
+        ctx.fill();
+        ctx.restore();
+
+        // 浅色内圈与高光描边
+        ctx.beginPath();
+        ctx.arc(0, 0, radius - 1.5, 0, Math.PI * 2);
+        ctx.lineWidth = 3;
+        ctx.strokeStyle = "rgba(255, 255, 255, 0.45)";
+        ctx.stroke();
+
+        // 高光点
+        ctx.beginPath();
+        ctx.ellipse(-radius * 0.33, -radius * 0.34, radius * 0.22, radius * 0.11, -Math.PI / 4, 0, Math.PI * 2);
+        ctx.fillStyle = "rgba(255, 255, 255, 0.28)";
+        ctx.fill();
+
+        // 中央 emoji
+        ctx.save();
+        ctx.rotate(angle);
+        ctx.font = `${Math.round(radius * 1.18)}px "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif`;
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText(type.emoji, 0, radius * 0.06);
+        ctx.restore();
+      }
+
+      function drawFruit(f) {
+        ctx.save();
+        ctx.translate(f.x, f.y);
+        drawFruitBody(f.type, f.radius, f.angle);
+        ctx.restore();
+      }
+
+      function drawHalf(h) {
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, Math.min(1, h.life * 1.3));
+        ctx.translate(h.x, h.y);
+        ctx.rotate(h.cutAngle + h.spin);
+
+        // 按切割线裁剪成上半圆或下半圆
+        ctx.beginPath();
+        const pad = h.radius * 1.6;
+        if (h.side === -1) {
+          ctx.rect(-pad, -pad, pad * 2, pad);
+        } else {
+          ctx.rect(-pad, 0, pad * 2, pad);
+        }
+        ctx.clip();
+
+        drawFruitBody(h.type, h.radius, h.angle - h.cutAngle);
+
+        // 切口果肉亮边
+        ctx.beginPath();
+        ctx.moveTo(-h.radius, 0);
+        ctx.lineTo(h.radius, 0);
+        ctx.lineWidth = 4;
+        ctx.strokeStyle = h.type.inner;
+        ctx.stroke();
+
+        ctx.restore();
+      }
+
+      function drawParticles() {
+        for (const p of particles) {
+          ctx.save();
+          ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+          ctx.fillStyle = p.color;
+          ctx.fill();
+          ctx.restore();
+        }
+      }
+
+      function drawTrail() {
+        if (trail.length < 2) return;
+        const now = performance.now();
+
+        for (let i = 1; i < trail.length; i++) {
+          const p0 = trail[i - 1];
+          const p1 = trail[i];
+          const age = (now - p1.t) / 150;
+          const alpha = Math.max(0, 1 - age);
+          if (alpha <= 0) continue;
+
+          const widthFactor = i / trail.length;
+
+          // 外层淡蓝白刀光
+          ctx.beginPath();
+          ctx.moveTo(p0.x, p0.y);
+          ctx.lineTo(p1.x, p1.y);
+          ctx.strokeStyle = `rgba(180, 240, 255, ${alpha * 0.55})`;
+          ctx.lineWidth = (4 + 14 * widthFactor) * alpha;
+          ctx.lineCap = "round";
+          ctx.stroke();
+
+          // 内层亮白刀锋
+          ctx.beginPath();
+          ctx.moveTo(p0.x, p0.y);
+          ctx.lineTo(p1.x, p1.y);
+          ctx.strokeStyle = `rgba(255, 255, 255, ${alpha * 0.95})`;
+          ctx.lineWidth = (2 + 6 * widthFactor) * alpha;
+          ctx.lineCap = "round";
+          ctx.stroke();
+        }
+      }
+
+      function drawFloats() {
+        for (const ft of floats) {
+          const ratio = Math.max(0, ft.life / ft.maxLife);
+          ctx.save();
+          ctx.globalAlpha = ratio;
+          ctx.font = `800 ${ft.size}px "PingFang SC", "Microsoft YaHei", sans-serif`;
+          ctx.textAlign = "center";
+          ctx.textBaseline = "middle";
+          ctx.lineWidth = 5;
+          ctx.strokeStyle = "rgba(0, 0, 0, 0.55)";
+          ctx.strokeText(ft.text, ft.x, ft.y);
+          ctx.fillStyle = ft.color;
+          ctx.fillText(ft.text, ft.x, ft.y);
+          ctx.restore();
+        }
+      }
+
+      function render() {
+        ctx.save();
+        if (shakeTime > 0) {
+          const mag = shakeIntensity * (shakeTime / 0.2);
+          ctx.translate((Math.random() - 0.5) * mag * 2, (Math.random() - 0.5) * mag * 2);
+        }
+
+        drawBackground();
+        drawParticles();
+        for (const h of halves) drawHalf(h);
+        for (const f of fruits) drawFruit(f);
+        drawTrail();
+        drawFloats();
+
+        ctx.restore();
+      }
+
+      function loop(timestamp) {
+        if (!lastFrameTime) lastFrameTime = timestamp;
+        const dt = Math.min(0.05, Math.max(0.001, (timestamp - lastFrameTime) / 1000));
+        lastFrameTime = timestamp;
+
+        update(dt);
+        render();
+        requestAnimationFrame(loop);
+      }
+
+      window.addEventListener("resize", resize);
+      window.addEventListener("blur", onPointerLeave);
+      canvas.addEventListener("pointerdown", onPointerDown);
+      canvas.addEventListener("pointermove", onPointerMove);
+      window.addEventListener("pointerup", onPointerUp);
+      window.addEventListener("pointercancel", onPointerUp);
+      canvas.addEventListener("pointerleave", onPointerLeave);
+
+      soundBtn.addEventListener("click", () => {
+        soundEnabled = !soundEnabled;
+        soundBtn.textContent = soundEnabled ? "🔊" : "🔇";
+      });
+
+      startBtn.addEventListener("click", startGame);
+      restartBtn.addEventListener("click", startGame);
+
+      resize();
+      updateHud();
+      requestAnimationFrame(loop);
+    })();
+  </script>
+</body>
+</html>
