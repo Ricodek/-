@@ -1,0 +1,2682 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
+  <title>水果忍者 v3</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #23120b;
+      font-family: "PingFang SC", "Microsoft YaHei", system-ui, -apple-system, sans-serif;
+      touch-action: none;
+      color: #fff6e5;
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      cursor: crosshair;
+    }
+
+    .hud {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      padding: 14px 20px;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      pointer-events: none;
+      z-index: 10;
+    }
+
+    .hud.hidden { display: none; }
+
+    .score-area {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      text-shadow: 0 3px 10px rgba(0, 0, 0, 0.7);
+    }
+
+    .score-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .score-icon {
+      width: 34px;
+      height: 34px;
+      display: inline-block;
+      filter: drop-shadow(0 3px 6px rgba(0, 0, 0, 0.5));
+    }
+
+    .score-value {
+      font-size: 50px;
+      font-weight: 900;
+      line-height: 1;
+      color: #ffd54f;
+      letter-spacing: 1px;
+      transition: transform 0.12s ease, color 0.15s ease;
+    }
+
+    .score-value.bump { transform: scale(1.26); }
+    .score-value.penalty { color: #ff5252; transform: scale(0.92); }
+
+    .mode-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      margin-top: 2px;
+      font-size: 13px;
+      font-weight: 700;
+      color: #f6e1c3;
+      opacity: 0.92;
+    }
+
+    .best-line {
+      font-size: 13px;
+      color: #ffe082;
+      opacity: 0.9;
+    }
+
+    .center-hud {
+      position: fixed;
+      top: 14px;
+      left: 50%;
+      transform: translateX(-50%);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+      pointer-events: none;
+      z-index: 10;
+    }
+
+    .center-hud.hidden { display: none; }
+
+    .timer-pill {
+      padding: 6px 22px;
+      border-radius: 999px;
+      background: rgba(25, 12, 6, 0.66);
+      border: 2px solid rgba(255, 213, 79, 0.48);
+      font-size: 32px;
+      font-weight: 900;
+      color: #fff6e5;
+      font-variant-numeric: tabular-nums;
+      letter-spacing: 1px;
+      text-shadow: 0 2px 8px rgba(0, 0, 0, 0.65);
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
+      transition: transform 0.15s, border-color 0.2s, color 0.2s;
+    }
+
+    .timer-pill.urgent {
+      color: #ff6b6b;
+      border-color: rgba(255, 82, 82, 0.9);
+      animation: pulseUrgent 0.58s ease-in-out infinite alternate;
+    }
+
+    .timer-pill.frozen {
+      color: #b3f0ff;
+      border-color: rgba(128, 222, 255, 0.95);
+      background: rgba(15, 52, 82, 0.74);
+    }
+
+    @keyframes pulseUrgent {
+      from { transform: scale(1); }
+      to { transform: scale(1.09); }
+    }
+
+    .buff-bar {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+
+    .buff-chip {
+      position: relative;
+      overflow: hidden;
+      min-width: 98px;
+      padding: 4px 12px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 800;
+      text-align: center;
+      background: rgba(0, 0, 0, 0.58);
+      border: 1.5px solid rgba(255, 255, 255, 0.4);
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
+    }
+
+    .buff-chip .buff-fill {
+      position: absolute;
+      inset: 0;
+      transform-origin: left center;
+      opacity: 0.46;
+      z-index: 0;
+    }
+
+    .buff-chip span {
+      position: relative;
+      z-index: 1;
+      text-shadow: 0 1px 4px rgba(0, 0, 0, 0.75);
+    }
+
+    .buff-chip.frenzy { border-color: #ffca28; color: #fff3b0; }
+    .buff-chip.frenzy .buff-fill { background: linear-gradient(90deg, #ff6f00, #ffd54f); }
+    .buff-chip.freeze { border-color: #4fc3f7; color: #e1f5fe; }
+    .buff-chip.freeze .buff-fill { background: linear-gradient(90deg, #0288d1, #80deea); }
+    .buff-chip.double { border-color: #7c4dff; color: #ede7f6; }
+    .buff-chip.double .buff-fill { background: linear-gradient(90deg, #651fff, #40c4ff); }
+
+    .right-hud {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .strikes {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .strikes.hidden { display: none; }
+
+    .strike {
+      width: 36px;
+      height: 36px;
+      border-radius: 50%;
+      background: rgba(20, 10, 6, 0.48);
+      border: 2px solid rgba(255, 255, 255, 0.22);
+      display: grid;
+      place-items: center;
+      font-size: 21px;
+      font-weight: 900;
+      color: rgba(255, 255, 255, 0.22);
+      transition: transform 0.2s cubic-bezier(0.2, 1.5, 0.4, 1), color 0.2s, border-color 0.2s, background 0.2s;
+    }
+
+    .strike.hit {
+      color: #ff3b30;
+      border-color: #ff5252;
+      background: rgba(88, 10, 10, 0.78);
+      transform: scale(1.16);
+      text-shadow: 0 0 12px rgba(255, 59, 48, 0.9);
+    }
+
+    .icon-btn {
+      pointer-events: auto;
+      width: 40px;
+      height: 40px;
+      border-radius: 50%;
+      border: 1.5px solid rgba(255, 255, 255, 0.28);
+      background: rgba(30, 15, 8, 0.58);
+      color: #fff6e5;
+      font-size: 18px;
+      cursor: pointer;
+      display: grid;
+      place-items: center;
+      backdrop-filter: blur(4px);
+      transition: background 0.15s, transform 0.15s;
+    }
+
+    .icon-btn:hover {
+      background: rgba(255, 255, 255, 0.22);
+      transform: scale(1.07);
+    }
+
+    .overlay {
+      position: fixed;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      overflow-y: auto;
+      background: radial-gradient(circle at center, rgba(36, 18, 10, 0.34), rgba(14, 7, 3, 0.8));
+      z-index: 20;
+      transition: opacity 0.22s ease;
+    }
+
+    .overlay.hidden {
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .menu-wrap {
+      width: min(880px, 100%);
+      text-align: center;
+    }
+
+    .logo {
+      font-size: clamp(42px, 7vw, 70px);
+      font-weight: 900;
+      letter-spacing: 3px;
+      color: #ffd54f;
+      text-shadow: 0 5px 0 #8d4e00, 0 12px 28px rgba(0, 0, 0, 0.68);
+      margin-bottom: 8px;
+    }
+
+    .logo-sub {
+      font-size: 15px;
+      color: #f3e0c2;
+      opacity: 0.92;
+      margin-bottom: 24px;
+      text-shadow: 0 2px 6px rgba(0, 0, 0, 0.65);
+    }
+
+    .mode-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 18px;
+      margin-bottom: 18px;
+    }
+
+    @media (max-width: 720px) {
+      .mode-grid { grid-template-columns: 1fr; gap: 12px; }
+      .logo-sub { margin-bottom: 16px; }
+    }
+
+    .mode-card {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+      padding: 24px 18px 20px;
+      border-radius: 22px;
+      border: 2px solid rgba(255, 224, 130, 0.35);
+      background: linear-gradient(180deg, rgba(66, 36, 20, 0.92), rgba(38, 19, 9, 0.95));
+      color: #fff6e5;
+      cursor: pointer;
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.45);
+      transition: transform 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
+    }
+
+    .mode-card:hover {
+      transform: translateY(-6px) scale(1.02);
+      box-shadow: 0 18px 36px rgba(0, 0, 0, 0.55);
+    }
+
+    .mode-card:active { transform: translateY(-1px) scale(0.99); }
+    .mode-card.classic:hover { border-color: #ff7043; }
+    .mode-card.zen:hover { border-color: #81c784; }
+    .mode-card.arcade:hover { border-color: #ffd54f; }
+
+    .mode-emblem {
+      width: 78px;
+      height: 78px;
+      border-radius: 50%;
+      display: grid;
+      place-items: center;
+      font-size: 38px;
+      box-shadow: inset 0 4px 10px rgba(255, 255, 255, 0.32), 0 8px 18px rgba(0, 0, 0, 0.42);
+      border: 3px solid rgba(255, 255, 255, 0.55);
+    }
+
+    .classic .mode-emblem { background: radial-gradient(circle at 30% 30%, #ff8a65, #b71c1c); }
+    .zen .mode-emblem { background: radial-gradient(circle at 30% 30%, #aed581, #2e7d32); }
+    .arcade .mode-emblem { background: radial-gradient(circle at 30% 30%, #ffe082, #ef6c00); }
+
+    .mode-title { font-size: 24px; font-weight: 800; letter-spacing: 1px; }
+    .mode-desc { font-size: 13px; line-height: 1.5; color: #f3e0c2; opacity: 0.88; min-height: 40px; }
+
+    .mode-best {
+      margin-top: 4px;
+      padding: 4px 12px;
+      border-radius: 999px;
+      background: rgba(0, 0, 0, 0.32);
+      font-size: 12px;
+      color: #ffd54f;
+      font-weight: 700;
+    }
+
+    .menu-tip {
+      font-size: 13px;
+      color: rgba(255, 246, 229, 0.78);
+      text-shadow: 0 1px 4px rgba(0, 0, 0, 0.6);
+      line-height: 1.6;
+    }
+
+    .panel {
+      text-align: center;
+      padding: 32px 38px;
+      border-radius: 26px;
+      background: linear-gradient(180deg, rgba(64, 34, 18, 0.96), rgba(36, 18, 10, 0.97));
+      border: 2px solid rgba(255, 213, 79, 0.42);
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.6);
+      width: min(440px, 92vw);
+    }
+
+    .panel h2 {
+      font-size: 36px;
+      color: #ffd54f;
+      text-shadow: 0 3px 10px rgba(0, 0, 0, 0.5);
+      margin-bottom: 6px;
+    }
+
+    .panel-reason { font-size: 14px; color: #f3e0c2; opacity: 0.88; margin-bottom: 16px; }
+
+    .new-record {
+      display: inline-block;
+      margin-bottom: 8px;
+      padding: 4px 14px;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #ff6f00, #ffd54f);
+      color: #3a1f0b;
+      font-size: 13px;
+      font-weight: 900;
+      box-shadow: 0 4px 14px rgba(255, 193, 7, 0.45);
+    }
+
+    .final-score {
+      font-size: 64px;
+      font-weight: 900;
+      color: #ffd54f;
+      line-height: 1.05;
+      text-shadow: 0 4px 16px rgba(0, 0, 0, 0.45);
+    }
+
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+      margin: 18px 0 24px;
+    }
+
+    .stat-box {
+      padding: 10px 12px;
+      border-radius: 14px;
+      background: rgba(0, 0, 0, 0.28);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+    }
+
+    .stat-label { font-size: 12px; color: #f3e0c2; opacity: 0.78; }
+    .stat-val { margin-top: 2px; font-size: 20px; font-weight: 800; color: #fff6e5; }
+
+    .btn-row { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; }
+
+    .btn {
+      padding: 12px 26px;
+      font-size: 17px;
+      font-weight: 800;
+      color: #3a1f0b;
+      background: linear-gradient(180deg, #ffe066 0%, #ffb300 100%);
+      border: none;
+      border-radius: 999px;
+      cursor: pointer;
+      box-shadow: 0 5px 0 #b86f00, 0 10px 20px rgba(0, 0, 0, 0.35);
+      transition: transform 0.1s ease, filter 0.15s ease;
+    }
+
+    .btn:hover { filter: brightness(1.06); transform: translateY(-2px); }
+    .btn:active { transform: translateY(2px); box-shadow: 0 2px 0 #b86f00; }
+
+    .btn.secondary {
+      color: #fff6e5;
+      background: linear-gradient(180deg, #6d4c41 0%, #4e342e 100%);
+      box-shadow: 0 5px 0 #2e1c17, 0 10px 20px rgba(0, 0, 0, 0.35);
+    }
+
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+  <canvas id="game"></canvas>
+
+  <div class="hud hidden" id="hud">
+    <div class="score-area">
+      <div class="score-row">
+        <svg class="score-icon" viewBox="0 0 64 64" aria-hidden="true">
+          <path d="M8 28 A26 26 0 0 0 56 28 Z" fill="#2e7d32"/>
+          <path d="M12 28 A22 22 0 0 0 52 28 Z" fill="#e8f5e9"/>
+          <path d="M15 28 A19 19 0 0 0 49 28 Z" fill="#ff3d47"/>
+          <circle cx="24" cy="36" r="2" fill="#2c1810"/>
+          <circle cx="32" cy="40" r="2" fill="#2c1810"/>
+          <circle cx="40" cy="36" r="2" fill="#2c1810"/>
+        </svg>
+        <span class="score-value" id="score">0</span>
+      </div>
+      <div class="mode-badge" id="modeBadge">经典模式</div>
+      <div class="best-line" id="bestLine">最高分：0</div>
+    </div>
+
+    <div class="right-hud">
+      <div class="strikes" id="strikes" aria-label="失误标记">
+        <span class="strike">✕</span>
+        <span class="strike">✕</span>
+        <span class="strike">✕</span>
+      </div>
+      <button class="icon-btn" id="pauseBtn" title="暂停 (P / Esc)" aria-label="暂停">⏸</button>
+      <button class="icon-btn" id="soundBtn" title="切换音效" aria-label="切换音效">🔊</button>
+    </div>
+  </div>
+
+  <div class="center-hud hidden" id="centerHud">
+    <div class="timer-pill" id="timer">1:30</div>
+    <div class="buff-bar" id="buffBar"></div>
+  </div>
+
+  <div class="overlay" id="overlay">
+    <div class="menu-wrap" id="menuPanel">
+      <div class="logo">水果忍者</div>
+      <div class="logo-sub">手绘水果 · 飞溅果汁 · 原版拟音 · 含石榴 / 菠萝 / 橘子 / 苹果 / ✦ Gemini 彩蛋</div>
+
+      <div class="mode-grid">
+        <button class="mode-card classic" data-mode="classic">
+          <div class="mode-emblem">⚔️</div>
+          <div class="mode-title">经典模式</div>
+          <div class="mode-desc">漏掉 3 个水果结束<br />小心黑炸弹，100 分回一命</div>
+          <div class="mode-best" id="bestClassic">最高分：0</div>
+        </button>
+
+        <button class="mode-card zen" data-mode="zen">
+          <div class="mode-emblem">🍃</div>
+          <div class="mode-title">禅模式</div>
+          <div class="mode-desc">90 秒倒计时<br />无炸弹不扣命，尽情练连击</div>
+          <div class="mode-best" id="bestZen">最高分：0</div>
+        </button>
+
+        <button class="mode-card arcade" data-mode="arcade">
+          <div class="mode-emblem">⚡</div>
+          <div class="mode-title">街机模式</div>
+          <div class="mode-desc">60 秒狂飙 · 炸弹扣 10 分<br />狂热 / 冰冻 / 双倍香蕉</div>
+          <div class="mode-best" id="bestArcade">最高分：0</div>
+        </button>
+      </div>
+
+      <div class="menu-tip">支持鼠标直接滑动、按住拖动或触屏滑动 · 切中 ✦ Gemini 奖励 +3 分且漏掉不扣命 · 偶有大石榴可狂切</div>
+    </div>
+
+    <div class="panel hidden" id="pausePanel">
+      <h2>游戏暂停</h2>
+      <div class="panel-reason" id="pauseModeText">经典模式</div>
+      <div class="btn-row">
+        <button class="btn" id="resumeBtn">继续游戏</button>
+        <button class="btn secondary" id="pauseRestartBtn">重新开始</button>
+        <button class="btn secondary" id="pauseMenuBtn">选择模式</button>
+      </div>
+    </div>
+
+    <div class="panel hidden" id="endPanel">
+      <h2 id="endTitle">游戏结束</h2>
+      <div class="panel-reason" id="endReason">漏掉了 3 个水果</div>
+      <div class="new-record hidden" id="newRecord">🎉 新纪录！</div>
+      <div class="final-score" id="finalScore">0</div>
+
+      <div class="stats-grid">
+        <div class="stat-box">
+          <div class="stat-label">本模式最高分</div>
+          <div class="stat-val" id="statBest">0</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-label">最高连击</div>
+          <div class="stat-val" id="statCombo">0</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-label">切开水果</div>
+          <div class="stat-val" id="statSliced">0</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-label" id="statExtraLabel">失误 / 炸弹</div>
+          <div class="stat-val" id="statExtra">0</div>
+        </div>
+      </div>
+
+      <div class="btn-row">
+        <button class="btn" id="restartBtn">再来一局</button>
+        <button class="btn secondary" id="menuBtn">切换模式</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (() => {
+      const canvas = document.getElementById("game");
+      const ctx = canvas.getContext("2d");
+
+      // HUD
+      const hud = document.getElementById("hud");
+      const centerHud = document.getElementById("centerHud");
+      const scoreEl = document.getElementById("score");
+      const modeBadgeEl = document.getElementById("modeBadge");
+      const bestLineEl = document.getElementById("bestLine");
+      const timerEl = document.getElementById("timer");
+      const buffBarEl = document.getElementById("buffBar");
+      const strikesEl = document.getElementById("strikes");
+      const pauseBtn = document.getElementById("pauseBtn");
+      const soundBtn = document.getElementById("soundBtn");
+
+      const overlay = document.getElementById("overlay");
+      const menuPanel = document.getElementById("menuPanel");
+      const pausePanel = document.getElementById("pausePanel");
+      const endPanel = document.getElementById("endPanel");
+      const pauseModeText = document.getElementById("pauseModeText");
+      const endTitle = document.getElementById("endTitle");
+      const endReason = document.getElementById("endReason");
+      const newRecordEl = document.getElementById("newRecord");
+      const finalScoreEl = document.getElementById("finalScore");
+      const statBestEl = document.getElementById("statBest");
+      const statComboEl = document.getElementById("statCombo");
+      const statSlicedEl = document.getElementById("statSliced");
+      const statExtraLabelEl = document.getElementById("statExtraLabel");
+      const statExtraEl = document.getElementById("statExtra");
+
+      const bestClassicEl = document.getElementById("bestClassic");
+      const bestZenEl = document.getElementById("bestZen");
+      const bestArcadeEl = document.getElementById("bestArcade");
+
+      const resumeBtn = document.getElementById("resumeBtn");
+      const pauseRestartBtn = document.getElementById("pauseRestartBtn");
+      const pauseMenuBtn = document.getElementById("pauseMenuBtn");
+      const restartBtn = document.getElementById("restartBtn");
+      const menuBtn = document.getElementById("menuBtn");
+
+      const STORAGE_KEY = "fruit_ninja_v3_records";
+
+      const MODES = {
+        classic: { id: "classic", name: "经典模式", icon: "⚔️", duration: 0, maxStrikes: 3, bombs: true, specials: false },
+        zen:     { id: "zen",     name: "禅模式",   icon: "🍃", duration: 90, maxStrikes: 0, bombs: false, specials: false },
+        arcade:  { id: "arcade",  name: "街机模式", icon: "⚡", duration: 60, maxStrikes: 0, bombs: true, specials: true }
+      };
+
+      // 水果定义（含用户要求的：石榴、菠萝、橘子、苹果、Gemini logo + 经典 Watermelon/Banana/Kiwi）
+      const FRUIT_CATALOG = [
+        {
+          id: "apple", name: "苹果", weight: 1.25,
+          juice: "#e53935", juice2: "#fff1c1", stain: "rgba(215, 232, 165, 0.55)",
+          flesh: "#fff6d8", rim: "#d32f2f", points: 1, canMiss: true
+        },
+        {
+          id: "orange", name: "橘子", weight: 1.25,
+          juice: "#ff9100", juice2: "#ffd180", stain: "rgba(255, 145, 0, 0.58)",
+          flesh: "#ff9800", rim: "#f57c00", points: 1, canMiss: true
+        },
+        {
+          id: "pineapple", name: "菠萝", weight: 1.15,
+          juice: "#ffd600", juice2: "#fff59d", stain: "rgba(255, 214, 0, 0.52)",
+          flesh: "#ffea70", rim: "#d49b1a", points: 1, canMiss: true
+        },
+        {
+          id: "pomegranate_small", name: "石榴", weight: 1.15,
+          juice: "#b71c1c", juice2: "#ff5252", stain: "rgba(183, 28, 28, 0.62)",
+          flesh: "#ffebee", rim: "#8e1118", points: 1, canMiss: true
+        },
+        {
+          id: "watermelon", name: "西瓜", weight: 1.2,
+          juice: "#ff2e44", juice2: "#ff8a95", stain: "rgba(255, 42, 68, 0.58)",
+          flesh: "#ff384d", rim: "#2e7d32", points: 1, canMiss: true
+        },
+        {
+          id: "kiwi", name: "猕猴桃", weight: 0.9,
+          juice: "#76c92e", juice2: "#d9ff9e", stain: "rgba(118, 201, 46, 0.52)",
+          flesh: "#8ee03e", rim: "#6d4c41", points: 1, canMiss: true
+        },
+        {
+          id: "banana", name: "香蕉", weight: 0.9,
+          juice: "#ffe57f", juice2: "#fffde7", stain: "rgba(255, 224, 102, 0.45)",
+          flesh: "#fff8d6", rim: "#f9c817", points: 1, canMiss: true
+        },
+        {
+          id: "gemini", name: "Gemini", weight: 0.58,
+          juice: "#6e8efb", juice2: "#c06cf5", stain: "rgba(120, 128, 255, 0.52)",
+          flesh: "#e8eeff", rim: "#4285f4", points: 3, canMiss: false, isGemini: true
+        }
+      ];
+
+      const SPECIALS = {
+        frenzy: {
+          kind: "frenzy", label: "狂热",
+          juice: "#ffc107", juice2: "#fff59d", stain: "rgba(255, 193, 7, 0.52)",
+          flesh: "#fff3b0", rim: "#ff8f00", glow: "rgba(255, 193, 7, 0.9)", duration: 7
+        },
+        freeze: {
+          kind: "freeze", label: "冰冻",
+          juice: "#29b6f6", juice2: "#e1f5fe", stain: "rgba(79, 195, 247, 0.5)",
+          flesh: "#e1f5fe", rim: "#0288d1", glow: "rgba(79, 195, 247, 0.9)", duration: 7
+        },
+        double: {
+          kind: "double", label: "×2",
+          juice: "#7c4dff", juice2: "#b388ff", stain: "rgba(124, 77, 255, 0.52)",
+          flesh: "#ede7f6", rim: "#5e35b1", glow: "rgba(140, 92, 255, 0.9)", duration: 8
+        }
+      };
+
+      const totalFruitWeight = FRUIT_CATALOG.reduce((acc, f) => acc + f.weight, 0);
+      function pickRandomFruit() {
+        let r = Math.random() * totalFruitWeight;
+        for (const f of FRUIT_CATALOG) {
+          r -= f.weight;
+          if (r <= 0) return f;
+        }
+        return FRUIT_CATALOG[0];
+      }
+
+      let records = loadRecords();
+      let width = window.innerWidth;
+      let height = window.innerHeight;
+      let dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+      const bgCanvas = document.createElement("canvas");
+      const bgCtx = bgCanvas.getContext("2d");
+
+      let state = "menu"; // "menu" | "playing" | "paused" | "gameover"
+      let currentMode = MODES.classic;
+      let soundEnabled = true;
+
+      let score = 0;
+      let strikes = 0;
+      let nextLifeRestore = 100;
+      let timeLeft = 0;
+      let lastWholeSecond = 0;
+      let waveCount = 0;
+
+      let stats = { sliced: 0, maxCombo: 0, misses: 0, bombsHit: 0, specialsHit: 0, geminiHit: 0 };
+      let buffs = { frenzy: 0, freeze: 0, double: 0 };
+      let frenzySpawnTimer = 0;
+      let specialCooldown = 6;
+      let pomegranateCooldown = 22;
+
+      let entities = [];
+      let halves = [];
+      let particles = [];
+      let stains = [];
+      let slashes = [];
+      let floats = [];
+      let trail = [];
+      let menuFruitTimer = 0;
+
+      let lastPointer = null;
+      let activePointerId = null;
+      let spawnTimer = 0;
+      let shakeTime = 0;
+      let shakeIntensity = 0;
+      let flashAlpha = 0;
+      let flashColor = "#ffffff";
+      let lastFrameTime = 0;
+      let scoreAnimTimer = null;
+      let buffRenderAccum = 0;
+
+      let comboCount = 0;
+      let comboTimer = 0;
+      let comboSumX = 0;
+      let comboSumY = 0;
+
+      // Audio
+      let audioCtx = null;
+      let noiseBuffer = null;
+      let lastWhooshTime = 0;
+      let lastFuseTick = 0;
+
+      function loadRecords() {
+        const defaults = { classic: 0, zen: 0, arcade: 0 };
+        try {
+          const parsed = JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}");
+          return {
+            classic: Number(parsed.classic) || 0,
+            zen: Number(parsed.zen) || 0,
+            arcade: Number(parsed.arcade) || 0
+          };
+        } catch { return defaults; }
+      }
+
+      function saveRecords() {
+        try { localStorage.setItem(STORAGE_KEY, JSON.stringify(records)); } catch {}
+      }
+
+      function updateMenuBest() {
+        bestClassicEl.textContent = `最高分：${records.classic}`;
+        bestZenEl.textContent = `最高分：${records.zen}`;
+        bestArcadeEl.textContent = `最高分：${records.arcade}`;
+      }
+
+      // ===== 原版风格 Web Audio 拟音系统 =====
+      function ensureAudio() {
+        if (!soundEnabled) return null;
+        if (!audioCtx) {
+          const AC = window.AudioContext || window.webkitAudioContext;
+          if (!AC) return null;
+          audioCtx = new AC();
+        }
+        if (audioCtx.state === "suspended") audioCtx.resume().catch(() => {});
+        if (!noiseBuffer && audioCtx) {
+          const len = audioCtx.sampleRate * 1.2;
+          noiseBuffer = audioCtx.createBuffer(1, len, audioCtx.sampleRate);
+          const data = noiseBuffer.getChannelData(0);
+          for (let i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
+        }
+        return audioCtx;
+      }
+
+      function playNoiseBurst(ac, now, duration, fStart, fEnd, gainPeak, type = "bandpass", q = 1.4, delay = 0) {
+        if (!noiseBuffer) return;
+        const src = ac.createBufferSource();
+        src.buffer = noiseBuffer;
+        const filter = ac.createBiquadFilter();
+        filter.type = type;
+        filter.frequency.setValueAtTime(fStart, now + delay);
+        if (fEnd !== fStart) {
+          filter.frequency.exponentialRampToValueAtTime(Math.max(40, fEnd), now + delay + duration);
+        }
+        filter.Q.setValueAtTime(q, now + delay);
+
+        const gain = ac.createGain();
+        gain.gain.setValueAtTime(0.0001, now + delay);
+        gain.gain.linearRampToValueAtTime(gainPeak, now + delay + Math.min(0.015, duration * 0.25));
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + delay + duration);
+
+        src.connect(filter);
+        filter.connect(gain);
+        gain.connect(ac.destination);
+        const offset = Math.random() * 0.4;
+        src.start(now + delay, offset, duration + 0.02);
+      }
+
+      // 武士刀挥动破空声（根据滑动速度动态变化）
+      function playWhoosh(speed) {
+        const nowMs = performance.now();
+        if (nowMs - lastWhooshTime < 95 || speed < 14) return;
+        lastWhooshTime = nowMs;
+        const ac = ensureAudio();
+        if (!ac) return;
+        const now = ac.currentTime;
+        const intensity = Math.min(1, (speed - 10) / 55);
+        const dur = 0.095 + intensity * 0.055;
+        playNoiseBurst(ac, now, dur, 950 + intensity * 1250, 320 + Math.random() * 140, 0.06 + intensity * 0.08, "bandpass", 1.8);
+        playNoiseBurst(ac, now, dur * 0.75, 2200 + intensity * 1600, 900, 0.025 + intensity * 0.04, "highpass", 0.9, 0.01);
+      }
+
+      // 水果抛起破空“呼”声
+      function playThrowSound() {
+        const ac = ensureAudio();
+        if (!ac) return;
+        const now = ac.currentTime;
+        const osc = ac.createOscillator();
+        const gain = ac.createGain();
+        osc.type = "sine";
+        const f0 = 150 + Math.random() * 45;
+        osc.frequency.setValueAtTime(f0, now);
+        osc.frequency.exponentialRampToValueAtTime(f0 * 2.1, now + 0.14);
+        gain.gain.setValueAtTime(0.001, now);
+        gain.gain.linearRampToValueAtTime(0.032, now + 0.03);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.16);
+        osc.connect(gain);
+        gain.connect(ac.destination);
+        osc.start(now);
+        osc.stop(now + 0.17);
+      }
+
+      // 原版湿润清脆切果声（三层拟音：切割瞬态 + 果汁爆裂 + 果肉脆响）
+      function playSliceSound(fruitId, combo = 1) {
+        const ac = ensureAudio();
+        if (!ac) return;
+        const now = ac.currentTime;
+
+        if (fruitId === "gemini") {
+          playGeminiSound();
+          return;
+        }
+
+        const pitchBoost = Math.min(combo - 1, 7) * 48;
+        // 1. 刀刃切入脆皮
+        playNoiseBurst(ac, now, 0.065, 3600 + Math.random() * 900, 1100, 0.14, "highpass", 0.9);
+        // 2. 果汁湿润“噗滋”飞溅（西瓜/石榴/橘子更水润）
+        const juicy = fruitId === "watermelon" || fruitId === "pomegranate_small" || fruitId === "orange" || fruitId === "pomegranate";
+        playNoiseBurst(
+          ac, now, juicy ? 0.145 : 0.105,
+          1400 + Math.random() * 450,
+          380 + Math.random() * 140,
+          juicy ? 0.18 : 0.12,
+          "bandpass", juicy ? 2.1 : 1.5, 0.012
+        );
+        // 3. 果汁水滴弹跳微音
+        if (juicy) {
+          const drop = ac.createOscillator();
+          const dg = ac.createGain();
+          drop.type = "sine";
+          const df = 520 + Math.random() * 240 + pitchBoost * 0.5;
+          drop.frequency.setValueAtTime(df, now + 0.03);
+          drop.frequency.exponentialRampToValueAtTime(df * 1.45, now + 0.09);
+          dg.gain.setValueAtTime(0.055, now + 0.03);
+          dg.gain.exponentialRampToValueAtTime(0.0001, now + 0.1);
+          drop.connect(dg);
+          dg.connect(ac.destination);
+          drop.start(now + 0.03);
+          drop.stop(now + 0.11);
+        }
+        // 4. 清脆果肉断裂音（低切闷响 + 升调）
+        const osc = ac.createOscillator();
+        const og = ac.createGain();
+        osc.type = "triangle";
+        const base = (fruitId === "pineapple" || fruitId === "apple" ? 480 : 340) + pitchBoost + Math.random() * 55;
+        osc.frequency.setValueAtTime(base, now);
+        osc.frequency.exponentialRampToValueAtTime(base * 0.28, now + 0.095);
+        og.gain.setValueAtTime(0.16, now);
+        og.gain.exponentialRampToValueAtTime(0.0001, now + 0.1);
+        osc.connect(og);
+        og.connect(ac.destination);
+        osc.start(now);
+        osc.stop(now + 0.11);
+      }
+
+      // Gemini 切开专属星芒竖琴和弦
+      function playGeminiSound() {
+        const ac = ensureAudio();
+        if (!ac) return;
+        const now = ac.currentTime;
+        const notes = [659.25, 880, 1174.66, 1567.98, 2093];
+        notes.forEach((f, i) => {
+          const osc = ac.createOscillator();
+          const gain = ac.createGain();
+          osc.type = "sine";
+          const t = now + i * 0.032;
+          osc.frequency.setValueAtTime(f, t);
+          gain.gain.setValueAtTime(0.0001, t);
+          gain.gain.linearRampToValueAtTime(0.1, t + 0.01);
+          gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.42);
+          osc.connect(gain);
+          gain.connect(ac.destination);
+          osc.start(t);
+          osc.stop(t + 0.45);
+        });
+        playNoiseBurst(ac, now, 0.18, 4200, 1800, 0.06, "highpass", 1);
+      }
+
+      // 原版连击和弦 + 打击感
+      function playComboSound(count) {
+        const ac = ensureAudio();
+        if (!ac) return;
+        const now = ac.currentTime;
+        const base = count >= 5 ? [523.25, 659.25, 783.99, 1046.5, 1318.5] : [493.88, 659.25, 783.99, 987.77];
+        base.forEach((f, idx) => {
+          const osc = ac.createOscillator();
+          const gain = ac.createGain();
+          osc.type = "triangle";
+          const t = now + idx * 0.045;
+          osc.frequency.setValueAtTime(f, t);
+          gain.gain.setValueAtTime(0.12, t);
+          gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.3);
+          osc.connect(gain);
+          gain.connect(ac.destination);
+          osc.start(t);
+          osc.stop(t + 0.32);
+        });
+        // 轻微木鱼/咚声托底
+        const thump = ac.createOscillator();
+        const tg = ac.createGain();
+        thump.type = "sine";
+        thump.frequency.setValueAtTime(220, now);
+        thump.frequency.exponentialRampToValueAtTime(95, now + 0.12);
+        tg.gain.setValueAtTime(0.14, now);
+        tg.gain.exponentialRampToValueAtTime(0.0001, now + 0.14);
+        thump.connect(tg);
+        tg.connect(ac.destination);
+        thump.start(now);
+        thump.stop(now + 0.15);
+      }
+
+      function playSpecialSound(kind) {
+        const ac = ensureAudio();
+        if (!ac) return;
+        const now = ac.currentTime;
+        const seq =
+          kind === "freeze" ? [1046, 1318, 1568, 2093] :
+          kind === "frenzy" ? [440, 554, 659, 880, 1108] :
+                              [587, 880, 1175, 1760];
+        seq.forEach((f, i) => {
+          const osc = ac.createOscillator();
+          const gain = ac.createGain();
+          osc.type = kind === "freeze" ? "sine" : "triangle";
+          const t = now + i * 0.05;
+          osc.frequency.setValueAtTime(f, t);
+          gain.gain.setValueAtTime(0.13, t);
+          gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.32);
+          osc.connect(gain);
+          gain.connect(ac.destination);
+          osc.start(t);
+          osc.stop(t + 0.35);
+        });
+      }
+
+      function playFuseSizzle() {
+        const nowMs = performance.now();
+        if (nowMs - lastFuseTick < 150) return;
+        lastFuseTick = nowMs;
+        const ac = ensureAudio();
+        if (!ac) return;
+        playNoiseBurst(ac, ac.currentTime, 0.12, 5200, 3400, 0.018, "highpass", 1.2);
+      }
+
+      function playBombSound() {
+        const ac = ensureAudio();
+        if (!ac) return;
+        const now = ac.currentTime;
+        const osc = ac.createOscillator();
+        const gain = ac.createGain();
+        osc.type = "sawtooth";
+        osc.frequency.setValueAtTime(160, now);
+        osc.frequency.exponentialRampToValueAtTime(28, now + 0.58);
+        gain.gain.setValueAtTime(0.32, now);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.62);
+        osc.connect(gain);
+        gain.connect(ac.destination);
+        osc.start(now);
+        osc.stop(now + 0.65);
+
+        playNoiseBurst(ac, now, 0.6, 650, 95, 0.34, "lowpass", 0.9);
+        playNoiseBurst(ac, now, 0.25, 2200, 600, 0.15, "bandpass", 1.0, 0.02);
+      }
+
+      function playMissSound() {
+        const ac = ensureAudio();
+        if (!ac) return;
+        const now = ac.currentTime;
+        const osc = ac.createOscillator();
+        const gain = ac.createGain();
+        osc.type = "triangle";
+        osc.frequency.setValueAtTime(210, now);
+        osc.frequency.exponentialRampToValueAtTime(74, now + 0.25);
+        gain.gain.setValueAtTime(0.22, now);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.27);
+        osc.connect(gain);
+        gain.connect(ac.destination);
+        osc.start(now);
+        osc.stop(now + 0.28);
+      }
+
+      function playTickSound(urgent = false) {
+        const ac = ensureAudio();
+        if (!ac) return;
+        const now = ac.currentTime;
+        const osc = ac.createOscillator();
+        const gain = ac.createGain();
+        osc.type = "sine";
+        osc.frequency.setValueAtTime(urgent ? 1050 : 780, now);
+        gain.gain.setValueAtTime(urgent ? 0.11 : 0.06, now);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.09);
+        osc.connect(gain);
+        gain.connect(ac.destination);
+        osc.start(now);
+        osc.stop(now + 0.1);
+      }
+
+      function playEndSound() {
+        const ac = ensureAudio();
+        if (!ac) return;
+        const now = ac.currentTime;
+        // 原版日式木板终场敲锣感
+        const freqs = currentMode.id === "zen" ? [392, 494, 587, 784] : [330, 294, 247, 196];
+        freqs.forEach((f, i) => {
+          const osc = ac.createOscillator();
+          const gain = ac.createGain();
+          osc.type = currentMode.id === "zen" ? "sine" : "triangle";
+          const t = now + i * 0.12;
+          osc.frequency.setValueAtTime(f, t);
+          gain.gain.setValueAtTime(0.14, t);
+          gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.45);
+          osc.connect(gain);
+          gain.connect(ac.destination);
+          osc.start(t);
+          osc.stop(t + 0.48);
+        });
+      }
+
+      // ===== 木板背景 =====
+      function buildWoodBackground() {
+        bgCanvas.width = Math.max(1, Math.floor(width));
+        bgCanvas.height = Math.max(1, Math.floor(height));
+
+        const g = bgCtx.createRadialGradient(
+          width * 0.5, height * 0.42, Math.min(width, height) * 0.06,
+          width * 0.5, height * 0.5, Math.max(width, height) * 0.8
+        );
+        g.addColorStop(0, "#834d2e");
+        g.addColorStop(0.55, "#552f1a");
+        g.addColorStop(1, "#221008");
+        bgCtx.fillStyle = g;
+        bgCtx.fillRect(0, 0, width, height);
+
+        const plankCount = Math.max(5, Math.round(width / 150));
+        const plankW = width / plankCount;
+        for (let i = 0; i < plankCount; i++) {
+          const x = i * plankW;
+          const tint = (i % 2 === 0 ? 1 : -1) * 0.04;
+          bgCtx.fillStyle = tint > 0 ? `rgba(255, 224, 185, ${tint})` : `rgba(0, 0, 0, ${-tint})`;
+          bgCtx.fillRect(x, 0, plankW, height);
+
+          bgCtx.strokeStyle = "rgba(25, 10, 4, 0.18)";
+          bgCtx.lineWidth = 1.25;
+          for (let j = 0; j < 8; j++) {
+            const gx = x + (plankW / 8) * j + Math.sin(i * 4.7 + j * 2.9) * 4;
+            bgCtx.beginPath();
+            bgCtx.moveTo(gx, 0);
+            for (let y = 0; y <= height; y += 80) {
+              bgCtx.lineTo(gx + Math.sin(y * 0.008 + i * 1.9 + j) * 5.5, y);
+            }
+            bgCtx.stroke();
+          }
+          // 轻微木节
+          if (i % 2 === 1) {
+            const ky = height * (0.25 + ((i * 37) % 50) / 100);
+            const kx = x + plankW * 0.55;
+            bgCtx.strokeStyle = "rgba(28, 12, 4, 0.22)";
+            bgCtx.beginPath();
+            bgCtx.ellipse(kx, ky, 14, 28, 0.1, 0, Math.PI * 2);
+            bgCtx.stroke();
+            bgCtx.beginPath();
+            bgCtx.ellipse(kx, ky, 7, 15, 0.1, 0, Math.PI * 2);
+            bgCtx.stroke();
+          }
+
+          bgCtx.fillStyle = "rgba(16, 7, 3, 0.42)";
+          bgCtx.fillRect(x, 0, 2.5, height);
+          bgCtx.fillStyle = "rgba(255, 214, 170, 0.06)";
+          bgCtx.fillRect(x + 2.5, 0, 1, height);
+        }
+
+        const vig = bgCtx.createRadialGradient(
+          width * 0.5, height * 0.5, Math.min(width, height) * 0.34,
+          width * 0.5, height * 0.5, Math.max(width, height) * 0.76
+        );
+        vig.addColorStop(0, "rgba(0,0,0,0)");
+        vig.addColorStop(1, "rgba(0,0,0,0.46)");
+        bgCtx.fillStyle = vig;
+        bgCtx.fillRect(0, 0, width, height);
+      }
+
+      // ===== 精致手绘水果矢量绘制（含真实切面！） =====
+      function traceGeminiStar(c, r) {
+        c.beginPath();
+        c.moveTo(0, -r);
+        c.bezierCurveTo(0, -r * 0.32, r * 0.32, 0, r, 0);
+        c.bezierCurveTo(r * 0.32, 0, 0, r * 0.32, 0, r);
+        c.bezierCurveTo(0, r * 0.32, -r * 0.32, 0, -r, 0);
+        c.bezierCurveTo(-r * 0.32, 0, 0, -r * 0.32, 0, -r);
+        c.closePath();
+      }
+
+      function drawFruitGraphic(c, id, r, isCutHalf = false) {
+        if (id === "apple") {
+          // 苹果本体（顶部微微凹陷的心形轮廓）
+          c.save();
+          const body = c.createRadialGradient(-r * 0.28, -r * 0.3, r * 0.1, 0, 0, r * 1.1);
+          if (isCutHalf) {
+            body.addColorStop(0, "#fffdf0");
+            body.addColorStop(0.75, "#f7e5b4");
+            body.addColorStop(1, "#e8c882");
+          } else {
+            body.addColorStop(0, "#ff6b63");
+            body.addColorStop(0.38, "#e52424");
+            body.addColorStop(0.82, "#a80c14");
+            body.addColorStop(1, "#70060c");
+          }
+          c.beginPath();
+          c.moveTo(0, -r * 0.72);
+          c.bezierCurveTo(r * 0.55, -r * 1.1, r * 1.08, -r * 0.45, r * 0.94, r * 0.26);
+          c.bezierCurveTo(r * 0.84, r * 0.85, r * 0.35, r * 1.06, 0, r * 0.88);
+          c.bezierCurveTo(-r * 0.35, r * 1.06, -r * 0.84, r * 0.85, -r * 0.94, r * 0.26);
+          c.bezierCurveTo(-r * 1.08, -r * 0.45, -r * 0.55, -r * 1.1, 0, -r * 0.72);
+          c.closePath();
+          c.fillStyle = body;
+          c.fill();
+
+          if (isCutHalf) {
+            c.lineWidth = r * 0.11;
+            c.strokeStyle = "#c62828";
+            c.stroke();
+            // 苹果核与籽
+            c.fillStyle = "#4e342e";
+            c.beginPath();
+            c.ellipse(-r * 0.15, r * 0.08, r * 0.07, r * 0.13, 0.22, 0, Math.PI * 2);
+            c.ellipse(r * 0.15, r * 0.08, r * 0.07, r * 0.13, -0.22, 0, Math.PI * 2);
+            c.fill();
+            c.strokeStyle = "rgba(120, 90, 50, 0.32)";
+            c.lineWidth = 2;
+            c.beginPath();
+            c.moveTo(0, -r * 0.52);
+            c.lineTo(0, r * 0.6);
+            c.stroke();
+          } else {
+            // 果皮高光
+            c.fillStyle = "rgba(255, 255, 255, 0.36)";
+            c.beginPath();
+            c.ellipse(-r * 0.38, -r * 0.26, r * 0.2, r * 0.34, 0.35, 0, Math.PI * 2);
+            c.fill();
+          }
+
+          // 果梗与叶子
+          c.strokeStyle = "#5d4037";
+          c.lineWidth = Math.max(3, r * 0.11);
+          c.lineCap = "round";
+          c.beginPath();
+          c.moveTo(0, -r * 0.7);
+          c.quadraticCurveTo(r * 0.08, -r * 1.12, r * 0.22, -r * 1.18);
+          c.stroke();
+
+          c.fillStyle = "#558b2f";
+          c.beginPath();
+          c.moveTo(r * 0.04, -r * 0.92);
+          c.quadraticCurveTo(r * 0.55, -r * 1.24, r * 0.66, -r * 0.82);
+          c.quadraticCurveTo(r * 0.35, -r * 0.68, r * 0.04, -r * 0.92);
+          c.fill();
+          c.restore();
+          return;
+        }
+
+        if (id === "orange") {
+          c.save();
+          if (isCutHalf) {
+            c.beginPath();
+            c.arc(0, 0, r, 0, Math.PI * 2);
+            c.fillStyle = "#f57c00";
+            c.fill();
+            c.beginPath();
+            c.arc(0, 0, r * 0.88, 0, Math.PI * 2);
+            c.fillStyle = "#fff8e1";
+            c.fill();
+            // 8 瓣橘子果肉
+            const segs = 8;
+            for (let i = 0; i < segs; i++) {
+              const a0 = (Math.PI * 2 * i) / segs + 0.07;
+              const a1 = (Math.PI * 2 * (i + 1)) / segs - 0.07;
+              c.beginPath();
+              c.moveTo(0, 0);
+              c.arc(0, 0, r * 0.81, a0, a1);
+              c.closePath();
+              c.fillStyle = i % 2 === 0 ? "#ff9100" : "#ffab00";
+              c.fill();
+            }
+            c.beginPath();
+            c.arc(0, 0, r * 0.14, 0, Math.PI * 2);
+            c.fillStyle = "#fff8e1";
+            c.fill();
+          } else {
+            const g = c.createRadialGradient(-r * 0.3, -r * 0.32, r * 0.1, 0, 0, r);
+            g.addColorStop(0, "#ffd180");
+            g.addColorStop(0.28, "#ff9800");
+            g.addColorStop(0.8, "#ef6c00");
+            g.addColorStop(1, "#c43e00");
+            c.beginPath();
+            c.arc(0, 0, r, 0, Math.PI * 2);
+            c.fillStyle = g;
+            c.fill();
+            // 橘皮细小毛孔
+            c.fillStyle = "rgba(160, 60, 0, 0.28)";
+            for (let i = 0; i < 18; i++) {
+              const ang = i * 2.399;
+              const rad = r * Math.sqrt(i / 20) * 0.82;
+              c.beginPath();
+              c.arc(Math.cos(ang) * rad, Math.sin(ang) * rad, r * 0.045, 0, Math.PI * 2);
+              c.fill();
+            }
+            // 高光
+            c.fillStyle = "rgba(255,255,255,0.34)";
+            c.beginPath();
+            c.ellipse(-r * 0.34, -r * 0.32, r * 0.22, r * 0.14, -0.6, 0, Math.PI * 2);
+            c.fill();
+            // 橘子小绿蒂
+            c.fillStyle = "#33691e";
+            c.beginPath();
+            c.arc(0, -r * 0.78, r * 0.12, 0, Math.PI * 2);
+            c.fill();
+            c.fillStyle = "#689f38";
+            c.beginPath();
+            c.ellipse(r * 0.26, -r * 0.9, r * 0.3, r * 0.14, -0.45, 0, Math.PI * 2);
+            c.fill();
+          }
+          c.restore();
+          return;
+        }
+
+        if (id === "pineapple") {
+          c.save();
+          // 顶部菠萝叶冠
+          const leafColors = ["#2e7d32", "#43a047", "#66bb6a"];
+          const leaves = [
+            { ang: -0.78, len: 0.75, w: 0.22 },
+            { ang: -0.38, len: 0.96, w: 0.24 },
+            { ang: 0,     len: 1.08, w: 0.26 },
+            { ang: 0.38,  len: 0.96, w: 0.24 },
+            { ang: 0.78,  len: 0.75, w: 0.22 }
+          ];
+          leaves.forEach((lf, i) => {
+            c.save();
+            c.translate(0, -r * 0.56);
+            c.rotate(lf.ang);
+            c.fillStyle = leafColors[i % leafColors.length];
+            c.beginPath();
+            c.moveTo(0, 0);
+            c.quadraticCurveTo(-r * lf.w, -r * lf.len * 0.5, 0, -r * lf.len);
+            c.quadraticCurveTo(r * lf.w, -r * lf.len * 0.5, 0, 0);
+            c.fill();
+            c.restore();
+          });
+
+          // 椭圆形菠萝果身
+          c.beginPath();
+          c.ellipse(0, r * 0.12, r * 0.82, r * 0.94, 0, 0, Math.PI * 2);
+          if (isCutHalf) {
+            const fg = c.createRadialGradient(-r * 0.18, 0, r * 0.1, 0, r * 0.12, r * 0.95);
+            fg.addColorStop(0, "#fffde7");
+            fg.addColorStop(0.65, "#ffe042");
+            fg.addColorStop(1, "#f5a600");
+            c.fillStyle = fg;
+            c.fill();
+            c.lineWidth = r * 0.12;
+            c.strokeStyle = "#b27000";
+            c.stroke();
+            // 中心纤维心
+            c.fillStyle = "rgba(255, 250, 200, 0.78)";
+            c.beginPath();
+            c.ellipse(0, r * 0.12, r * 0.16, r * 0.58, 0, 0, Math.PI * 2);
+            c.fill();
+          } else {
+            const pg = c.createRadialGradient(-r * 0.28, -r * 0.15, r * 0.12, 0, r * 0.12, r);
+            pg.addColorStop(0, "#ffe56b");
+            pg.addColorStop(0.55, "#e09d12");
+            pg.addColorStop(1, "#9a5d00");
+            c.fillStyle = pg;
+            c.fill();
+
+            // 交叉菱形菠萝鳞纹
+            c.save();
+            c.clip();
+            c.strokeStyle = "rgba(110, 58, 0, 0.5)";
+            c.lineWidth = Math.max(2, r * 0.065);
+            const step = r * 0.42;
+            for (let k = -4; k <= 4; k++) {
+              c.beginPath();
+              c.moveTo(k * step - r, -r);
+              c.lineTo(k * step + r, r * 1.4);
+              c.stroke();
+              c.beginPath();
+              c.moveTo(k * step + r, -r);
+              c.lineTo(k * step - r, r * 1.4);
+              c.stroke();
+            }
+            // 鳞片小高光点
+            c.fillStyle = "rgba(255, 245, 160, 0.38)";
+            for (let row = -2; row <= 3; row++) {
+              for (let col = -2; col <= 2; col++) {
+                const px = col * step + (row % 2 === 0 ? 0 : step * 0.5);
+                const py = row * step * 0.72 + r * 0.1;
+                c.beginPath();
+                c.arc(px, py, r * 0.075, 0, Math.PI * 2);
+                c.fill();
+              }
+            }
+            c.restore();
+
+            c.fillStyle = "rgba(255,255,255,0.25)";
+            c.beginPath();
+            c.ellipse(-r * 0.3, -r * 0.08, r * 0.16, r * 0.36, 0.25, 0, Math.PI * 2);
+            c.fill();
+          }
+          c.restore();
+          return;
+        }
+
+        if (id === "pomegranate_small" || id === "pomegranate") {
+          c.save();
+          // 石榴顶部标志性花萼皇冠
+          c.fillStyle = "#8d1b22";
+          c.beginPath();
+          c.moveTo(-r * 0.26, -r * 0.82);
+          c.lineTo(-r * 0.34, -r * 1.15);
+          c.lineTo(-r * 0.12, -r * 0.98);
+          c.lineTo(0, -r * 1.2);
+          c.lineTo(r * 0.12, -r * 0.98);
+          c.lineTo(r * 0.34, -r * 1.15);
+          c.lineTo(r * 0.26, -r * 0.82);
+          c.closePath();
+          c.fill();
+
+          if (isCutHalf) {
+            c.beginPath();
+            c.arc(0, 0, r * 0.96, 0, Math.PI * 2);
+            c.fillStyle = "#9c1118";
+            c.fill();
+            c.beginPath();
+            c.arc(0, 0, r * 0.86, 0, Math.PI * 2);
+            c.fillStyle = "#ffebee";
+            c.fill();
+            // 晶莹宝石红石榴籽群
+            for (let ring = 0; ring < 3; ring++) {
+              const cnt = ring === 0 ? 1 : ring === 1 ? 7 : 13;
+              const rad = ring * r * 0.29;
+              for (let i = 0; i < cnt; i++) {
+                const a = (Math.PI * 2 * i) / cnt + ring * 0.4;
+                const sx = Math.cos(a) * rad;
+                const sy = Math.sin(a) * rad;
+                c.fillStyle = (i + ring) % 2 === 0 ? "#c62828" : "#e53935";
+                c.beginPath();
+                c.arc(sx, sy, r * 0.12, 0, Math.PI * 2);
+                c.fill();
+                c.fillStyle = "rgba(255, 220, 225, 0.7)";
+                c.beginPath();
+                c.arc(sx - r * 0.035, sy - r * 0.035, r * 0.036, 0, Math.PI * 2);
+                c.fill();
+              }
+            }
+          } else {
+            const g = c.createRadialGradient(-r * 0.32, -r * 0.28, r * 0.1, 0, 0, r);
+            g.addColorStop(0, "#ef5350");
+            g.addColorStop(0.45, "#b71c1c");
+            g.addColorStop(0.88, "#7f0000");
+            g.addColorStop(1, "#4a0007");
+            c.beginPath();
+            c.ellipse(0, r * 0.04, r * 0.98, r * 0.92, 0, 0, Math.PI * 2);
+            c.fillStyle = g;
+            c.fill();
+
+            // 轻微棱角与光泽
+            c.strokeStyle = "rgba(255, 190, 190, 0.16)";
+            c.lineWidth = 2;
+            c.beginPath();
+            c.arc(0, r * 0.04, r * 0.78, -2.4, -0.8);
+            c.stroke();
+            c.fillStyle = "rgba(255, 255, 255, 0.32)";
+            c.beginPath();
+            c.ellipse(-r * 0.36, -r * 0.22, r * 0.18, r * 0.28, 0.4, 0, Math.PI * 2);
+            c.fill();
+          }
+          c.restore();
+          return;
+        }
+
+        if (id === "watermelon") {
+          c.save();
+          if (isCutHalf) {
+            c.beginPath();
+            c.arc(0, 0, r, 0, Math.PI * 2);
+            c.fillStyle = "#1b5e20";
+            c.fill();
+            c.beginPath();
+            c.arc(0, 0, r * 0.9, 0, Math.PI * 2);
+            c.fillStyle = "#e8f5e9";
+            c.fill();
+            const wg = c.createRadialGradient(0, 0, r * 0.1, 0, 0, r * 0.84);
+            wg.addColorStop(0, "#ff4d5a");
+            wg.addColorStop(1, "#d32f2f");
+            c.beginPath();
+            c.arc(0, 0, r * 0.82, 0, Math.PI * 2);
+            c.fillStyle = wg;
+            c.fill();
+            // 西瓜黑籽
+            c.fillStyle = "#21130e";
+            for (let i = 0; i < 10; i++) {
+              const a = (Math.PI * 2 * i) / 10;
+              c.save();
+              c.rotate(a);
+              c.beginPath();
+              c.ellipse(0, -r * 0.48, r * 0.045, r * 0.09, 0, 0, Math.PI * 2);
+              c.fill();
+              c.restore();
+            }
+          } else {
+            const g = c.createRadialGradient(-r * 0.32, -r * 0.32, r * 0.1, 0, 0, r);
+            g.addColorStop(0, "#66bb6a");
+            g.addColorStop(0.5, "#2e7d32");
+            g.addColorStop(1, "#124116");
+            c.beginPath();
+            c.arc(0, 0, r, 0, Math.PI * 2);
+            c.fillStyle = g;
+            c.fill();
+            // 深绿条纹
+            c.save();
+            c.clip();
+            c.strokeStyle = "rgba(10, 48, 14, 0.72)";
+            c.lineWidth = r * 0.18;
+            for (let i = -2; i <= 2; i++) {
+              c.beginPath();
+              c.moveTo(i * r * 0.46, -r * 1.1);
+              c.quadraticCurveTo(i * r * 0.72, 0, i * r * 0.46, r * 1.1);
+              c.stroke();
+            }
+            c.restore();
+            c.fillStyle = "rgba(255,255,255,0.28)";
+            c.beginPath();
+            c.ellipse(-r * 0.34, -r * 0.34, r * 0.22, r * 0.12, -0.7, 0, Math.PI * 2);
+            c.fill();
+          }
+          c.restore();
+          return;
+        }
+
+        if (id === "kiwi") {
+          c.save();
+          if (isCutHalf) {
+            c.beginPath();
+            c.arc(0, 0, r, 0, Math.PI * 2);
+            c.fillStyle = "#6d4c41";
+            c.fill();
+            c.beginPath();
+            c.arc(0, 0, r * 0.89, 0, Math.PI * 2);
+            c.fillStyle = "#7ed321";
+            c.fill();
+            c.beginPath();
+            c.ellipse(0, 0, r * 0.3, r * 0.36, 0, 0, Math.PI * 2);
+            c.fillStyle = "#f4ffd6";
+            c.fill();
+            c.fillStyle = "#1f1f1f";
+            for (let i = 0; i < 14; i++) {
+              const a = (Math.PI * 2 * i) / 14;
+              c.beginPath();
+              c.ellipse(Math.cos(a) * r * 0.47, Math.sin(a) * r * 0.52, r * 0.036, r * 0.055, a, 0, Math.PI * 2);
+              c.fill();
+            }
+          } else {
+            const g = c.createRadialGradient(-r * 0.25, -r * 0.28, r * 0.1, 0, 0, r);
+            g.addColorStop(0, "#a98261");
+            g.addColorStop(0.55, "#795548");
+            g.addColorStop(1, "#4a2f24");
+            c.beginPath();
+            c.ellipse(0, 0, r * 0.88, r * 1.0, 0, 0, Math.PI * 2);
+            c.fillStyle = g;
+            c.fill();
+            c.fillStyle = "rgba(255,255,255,0.22)";
+            c.beginPath();
+            c.ellipse(-r * 0.3, -r * 0.28, r * 0.16, r * 0.26, 0.3, 0, Math.PI * 2);
+            c.fill();
+          }
+          c.restore();
+          return;
+        }
+
+        if (id === "banana" || id === "frenzy" || id === "freeze" || id === "double") {
+          c.save();
+          const colors =
+            id === "frenzy" ? ["#fff59d", "#ffc107", "#ff6f00"] :
+            id === "freeze" ? ["#e1f5fe", "#4fc3f7", "#0277bd"] :
+            id === "double" ? ["#f3e5f5", "#b388ff", "#651fff"] :
+                              ["#fff59d", "#ffd600", "#c79100"];
+          const bg = c.createLinearGradient(-r, -r, r, r);
+          bg.addColorStop(0, colors[0]);
+          bg.addColorStop(0.5, colors[1]);
+          bg.addColorStop(1, colors[2]);
+
+          // 弯月香蕉轮廓
+          c.beginPath();
+          c.moveTo(-r * 0.85, -r * 0.45);
+          c.quadraticCurveTo(-r * 0.15, r * 1.05, r * 0.92, r * 0.18);
+          c.quadraticCurveTo(r * 0.72, -r * 0.15, r * 0.35, -r * 0.05);
+          c.quadraticCurveTo(-r * 0.2, r * 0.42, -r * 0.62, -r * 0.68);
+          c.closePath();
+          c.fillStyle = bg;
+          c.fill();
+          c.lineWidth = Math.max(2, r * 0.06);
+          c.strokeStyle = isCutHalf ? "#fff8d6" : "rgba(0,0,0,0.28)";
+          c.stroke();
+
+          // 两端果蒂
+          c.fillStyle = id === "freeze" ? "#01579b" : "#5d4037";
+          c.beginPath();
+          c.arc(-r * 0.76, -r * 0.56, r * 0.11, 0, Math.PI * 2);
+          c.arc(r * 0.86, r * 0.12, r * 0.08, 0, Math.PI * 2);
+          c.fill();
+
+          // 高光
+          c.strokeStyle = "rgba(255,255,255,0.48)";
+          c.lineWidth = r * 0.1;
+          c.lineCap = "round";
+          c.beginPath();
+          c.moveTo(-r * 0.45, -r * 0.12);
+          c.quadraticCurveTo(-r * 0.02, r * 0.45, r * 0.5, r * 0.16);
+          c.stroke();
+          c.restore();
+          return;
+        }
+
+        if (id === "gemini") {
+          c.save();
+          // 背景微光圆盘托底让星芒切开也很醒目
+          const halo = c.createRadialGradient(0, 0, r * 0.1, 0, 0, r * 1.15);
+          halo.addColorStop(0, "rgba(110, 142, 251, 0.42)");
+          halo.addColorStop(0.6, "rgba(165, 102, 248, 0.2)");
+          halo.addColorStop(1, "rgba(165, 102, 248, 0)");
+          c.fillStyle = halo;
+          c.beginPath();
+          c.arc(0, 0, r * 1.15, 0, Math.PI * 2);
+          c.fill();
+
+          // Google Gemini 经典四芒星渐变 logo
+          const grad = c.createLinearGradient(-r * 0.85, -r * 0.85, r * 0.85, r * 0.85);
+          grad.addColorStop(0, "#4796e3");
+          grad.addColorStop(0.38, "#6e7bf2");
+          grad.addColorStop(0.68, "#a667dc");
+          grad.addColorStop(1, "#e86a92");
+
+          traceGeminiStar(c, r * 1.02);
+          c.fillStyle = isCutHalf ? "#f4f7ff" : grad;
+          c.fill();
+          c.lineWidth = isCutHalf ? r * 0.12 : 2;
+          c.strokeStyle = isCutHalf ? "#6e7bf2" : "rgba(255, 255, 255, 0.85)";
+          c.stroke();
+
+          // 中心亮星高光
+          if (!isCutHalf) {
+            traceGeminiStar(c, r * 0.36);
+            c.fillStyle = "rgba(255, 255, 255, 0.65)";
+            c.fill();
+          }
+
+          // 两颗小伴星闪点
+          c.save();
+          c.translate(r * 0.68, -r * 0.62);
+          traceGeminiStar(c, r * 0.2);
+          c.fillStyle = "#bfe0ff";
+          c.fill();
+          c.restore();
+
+          c.save();
+          c.translate(-r * 0.68, r * 0.6);
+          traceGeminiStar(c, r * 0.15);
+          c.fillStyle = "#f2b8ff";
+          c.fill();
+          c.restore();
+
+          c.restore();
+        }
+      }
+
+      // ===== 辅助与状态 =====
+      function resize() {
+        width = window.innerWidth;
+        height = window.innerHeight;
+        dpr = Math.min(window.devicePixelRatio || 1, 2);
+        canvas.width = Math.floor(width * dpr);
+        canvas.height = Math.floor(height * dpr);
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        buildWoodBackground();
+      }
+
+      function getGravity() { return Math.max(480, Math.min(920, height * 0.86)); }
+      function getBaseRadius() { return Math.max(32, Math.min(48, Math.min(width, height) * 0.06)); }
+
+      function formatTime(sec) {
+        const s = Math.max(0, Math.ceil(sec));
+        return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+      }
+
+      function updateHud() {
+        scoreEl.textContent = String(score);
+        modeBadgeEl.textContent = `${currentMode.icon} ${currentMode.name}`;
+        bestLineEl.textContent = `最高分：${records[currentMode.id]}`;
+
+        if (currentMode.maxStrikes > 0) {
+          strikesEl.classList.remove("hidden");
+          strikesEl.querySelectorAll(".strike").forEach((el, idx) => el.classList.toggle("hit", idx < strikes));
+        } else {
+          strikesEl.classList.add("hidden");
+        }
+
+        if (currentMode.duration > 0) {
+          centerHud.classList.remove("hidden");
+          timerEl.textContent = formatTime(timeLeft);
+          timerEl.classList.toggle("urgent", timeLeft <= 10 && buffs.freeze <= 0);
+          timerEl.classList.toggle("frozen", buffs.freeze > 0);
+        } else {
+          centerHud.classList.add("hidden");
+        }
+
+        const chips = [];
+        if (buffs.frenzy > 0) {
+          const pct = Math.max(0, Math.min(1, buffs.frenzy / SPECIALS.frenzy.duration));
+          chips.push(`<div class="buff-chip frenzy"><div class="buff-fill" style="transform:scaleX(${pct})"></div><span>🔥 狂热 ${buffs.frenzy.toFixed(1)}s</span></div>`);
+        }
+        if (buffs.freeze > 0) {
+          const pct = Math.max(0, Math.min(1, buffs.freeze / SPECIALS.freeze.duration));
+          chips.push(`<div class="buff-chip freeze"><div class="buff-fill" style="transform:scaleX(${pct})"></div><span>❄️ 冰冻 ${buffs.freeze.toFixed(1)}s</span></div>`);
+        }
+        if (buffs.double > 0) {
+          const pct = Math.max(0, Math.min(1, buffs.double / SPECIALS.double.duration));
+          chips.push(`<div class="buff-chip double"><div class="buff-fill" style="transform:scaleX(${pct})"></div><span>✨ 双倍 ${buffs.double.toFixed(1)}s</span></div>`);
+        }
+        buffBarEl.innerHTML = chips.join("");
+      }
+
+      function bumpScore(isPenalty = false) {
+        scoreEl.classList.remove("bump", "penalty");
+        void scoreEl.offsetWidth;
+        scoreEl.classList.add(isPenalty ? "penalty" : "bump");
+        clearTimeout(scoreAnimTimer);
+        scoreAnimTimer = setTimeout(() => scoreEl.classList.remove("bump", "penalty"), 160);
+      }
+
+      function showMenu() {
+        state = "menu";
+        entities = []; halves = []; particles = []; stains = []; slashes = []; floats = []; trail = [];
+        lastPointer = null;
+        buffs = { frenzy: 0, freeze: 0, double: 0 };
+        updateMenuBest();
+        hud.classList.add("hidden");
+        centerHud.classList.add("hidden");
+        pausePanel.classList.add("hidden");
+        endPanel.classList.add("hidden");
+        menuPanel.classList.remove("hidden");
+        overlay.classList.remove("hidden");
+      }
+
+      function startGame(modeId) {
+        ensureAudio();
+        currentMode = MODES[modeId] || MODES.classic;
+        state = "playing";
+
+        score = 0; strikes = 0; nextLifeRestore = 100;
+        timeLeft = currentMode.duration;
+        lastWholeSecond = Math.ceil(timeLeft);
+        waveCount = 0;
+        stats = { sliced: 0, maxCombo: 0, misses: 0, bombsHit: 0, specialsHit: 0, geminiHit: 0 };
+        buffs = { frenzy: 0, freeze: 0, double: 0 };
+        frenzySpawnTimer = 0.2;
+        specialCooldown = 6 + Math.random() * 4;
+        pomegranateCooldown = 20 + Math.random() * 10;
+
+        entities = []; halves = []; particles = []; stains = []; slashes = []; floats = []; trail = [];
+        lastPointer = null; spawnTimer = 0.4;
+        comboCount = 0; comboTimer = 0; shakeTime = 0; flashAlpha = 0;
+
+        overlay.classList.add("hidden");
+        menuPanel.classList.add("hidden");
+        pausePanel.classList.add("hidden");
+        endPanel.classList.add("hidden");
+        hud.classList.remove("hidden");
+        pauseBtn.textContent = "⏸";
+        updateHud();
+      }
+
+      function togglePause() {
+        if (state === "playing") {
+          state = "paused";
+          lastPointer = null;
+          pauseModeText.textContent = `${currentMode.icon} ${currentMode.name} · 当前得分 ${score}`;
+          menuPanel.classList.add("hidden");
+          endPanel.classList.add("hidden");
+          pausePanel.classList.remove("hidden");
+          overlay.classList.remove("hidden");
+          pauseBtn.textContent = "▶";
+        } else if (state === "paused") {
+          state = "playing";
+          lastPointer = null;
+          lastFrameTime = performance.now();
+          overlay.classList.add("hidden");
+          pausePanel.classList.add("hidden");
+          pauseBtn.textContent = "⏸";
+        }
+      }
+
+      function endGame(reasonText) {
+        flushCombo();
+        state = "gameover";
+        lastPointer = null;
+
+        const prevBest = records[currentMode.id];
+        const isNew = score > prevBest;
+        if (isNew) {
+          records[currentMode.id] = score;
+          saveRecords();
+        }
+
+        endTitle.textContent = currentMode.duration > 0 ? "时间到！" : "游戏结束";
+        endReason.textContent = reasonText;
+        newRecordEl.classList.toggle("hidden", !isNew);
+        finalScoreEl.textContent = String(score);
+        statBestEl.textContent = String(records[currentMode.id]);
+        statComboEl.textContent = `${stats.maxCombo} 连击`;
+        statSlicedEl.textContent = String(stats.sliced);
+
+        if (currentMode.id === "classic") {
+          statExtraLabelEl.textContent = "失误 / 炸弹";
+          statExtraEl.textContent = `${stats.misses} / ${stats.bombsHit}`;
+        } else if (currentMode.id === "zen") {
+          statExtraLabelEl.textContent = "切中 Gemini";
+          statExtraEl.textContent = `${stats.geminiHit} 次`;
+        } else {
+          statExtraLabelEl.textContent = "香蕉 / 炸弹";
+          statExtraEl.textContent = `${stats.specialsHit} / ${stats.bombsHit}`;
+        }
+
+        menuPanel.classList.add("hidden");
+        pausePanel.classList.add("hidden");
+        endPanel.classList.remove("hidden");
+        overlay.classList.remove("hidden");
+        playEndSound();
+      }
+
+      // ===== 实体生成 =====
+      function createFruitEntity(xOffset = null, isMenuDemo = false) {
+        const g = getGravity();
+        const rBase = getBaseRadius();
+        const type = pickRandomFruit();
+        const radius = rBase * (type.id === "pineapple" ? 1.04 : type.id === "gemini" ? 1.02 : (0.94 + Math.random() * 0.18));
+        const margin = Math.max(radius + 46, width * 0.14);
+        const x = xOffset !== null ? xOffset : margin + Math.random() * Math.max(120, width - margin * 2);
+        const y = height + radius + 16;
+        const apexY = isMenuDemo ? height * (0.28 + Math.random() * 0.28) : height * (0.14 + Math.random() * 0.26);
+        const vy = -Math.sqrt(2 * g * Math.max(180, y - apexY));
+        const centerDir = (width * 0.5 - x) / Math.max(width * 0.5, 1);
+        const vx = centerDir * (65 + Math.random() * 140) + (Math.random() - 0.5) * 85;
+
+        return {
+          kind: "fruit", type, x, y, vx, vy, radius,
+          angle: Math.random() * Math.PI * 2,
+          vAngle: (Math.random() - 0.5) * (type.isGemini ? 2.6 : 4.2),
+          entered: false, demo: isMenuDemo
+        };
+      }
+
+      function createBombEntity(x) {
+        const g = getGravity();
+        const radius = getBaseRadius() * 0.94;
+        const y = height + radius + 20;
+        const apexY = height * (0.18 + Math.random() * 0.24);
+        const vy = -Math.sqrt(2 * g * Math.max(180, y - apexY));
+        const centerDir = (width * 0.5 - x) / Math.max(width * 0.5, 1);
+        const vx = centerDir * (60 + Math.random() * 120) + (Math.random() - 0.5) * 70;
+        return { kind: "bomb", x, y, vx, vy, radius, angle: (Math.random() - 0.5) * 0.4, vAngle: (Math.random() - 0.5) * 2.2, entered: false, fusePhase: Math.random() * Math.PI * 2 };
+      }
+
+      function createSpecialEntity(specKey) {
+        const spec = SPECIALS[specKey];
+        const g = getGravity();
+        const radius = getBaseRadius() * 1.1;
+        const margin = Math.max(radius + 60, width * 0.16);
+        const x = margin + Math.random() * Math.max(120, width - margin * 2);
+        const y = height + radius + 18;
+        const vy = -Math.sqrt(2 * g * Math.max(180, y - height * (0.16 + Math.random() * 0.22)));
+        const centerDir = (width * 0.5 - x) / Math.max(width * 0.5, 1);
+        const vx = centerDir * (75 + Math.random() * 110) + (Math.random() - 0.5) * 60;
+        return { kind: "special", spec, x, y, vx, vy, radius, angle: Math.random() * Math.PI * 2, vAngle: (Math.random() - 0.5) * 3.2, entered: false };
+      }
+
+      function createPomegranateEntity() {
+        const radius = getBaseRadius() * 1.52;
+        const x = width * (0.32 + Math.random() * 0.36);
+        const y = height + radius + 24;
+        return {
+          kind: "pomegranate", x, y, targetY: height * 0.46,
+          vx: (width * 0.5 - x) * 0.18,
+          vy: -Math.max(460, height * 0.72),
+          radius, angle: 0, vAngle: 0.9, hoverTimer: 4.2,
+          phase: "rise", hits: 0, maxHits: 12, hitCooldown: 0, pulse: 0, entered: false
+        };
+      }
+
+      function spawnSideFrenzyFruit() {
+        const fromLeft = Math.random() < 0.5;
+        const type = pickRandomFruit();
+        const radius = getBaseRadius() * (0.92 + Math.random() * 0.18);
+        const x = fromLeft ? -radius - 10 : width + radius + 10;
+        const y = height * (0.28 + Math.random() * 0.48);
+        const vx = (fromLeft ? 1 : -1) * (width * (0.45 + Math.random() * 0.25));
+        const vy = -(260 + Math.random() * 240);
+        entities.push({ kind: "fruit", type, x, y, vx, vy, radius, angle: Math.random() * Math.PI * 2, vAngle: (Math.random() - 0.5) * 5.2, entered: true, fromSide: true });
+      }
+
+      function spawnWave() {
+        waveCount += 1;
+        playThrowSound();
+        const margin = Math.max(82, width * 0.14);
+        const usableW = Math.max(140, width - margin * 2);
+        const progress = currentMode.duration > 0 ? 1 - (timeLeft / currentMode.duration) : Math.min(score / 85, 1);
+
+        let fruitCount;
+        if (currentMode.id === "zen") fruitCount = 2 + Math.floor(Math.random() * (progress > 0.5 ? 4 : 3));
+        else if (currentMode.id === "arcade") fruitCount = 2 + Math.floor(Math.random() * (progress > 0.4 ? 4 : 3));
+        else fruitCount = waveCount <= 1 ? 1 + Math.floor(Math.random() * 2) : 1 + Math.floor(Math.random() * (2 + Math.floor(progress * 3)));
+
+        const isLine = fruitCount >= 3 && Math.random() < 0.36;
+        const baseX = margin + Math.random() * usableW;
+        for (let i = 0; i < fruitCount; i++) {
+          let fx;
+          if (isLine) {
+            const spread = Math.min(usableW * 0.72, fruitCount * 82);
+            const startX = Math.max(margin, Math.min(width - margin - spread, baseX - spread * 0.5));
+            fx = startX + (spread * i) / Math.max(1, fruitCount - 1);
+          } else fx = margin + Math.random() * usableW;
+          const e = createFruitEntity(fx);
+          if (isLine) e.y += Math.abs(i - (fruitCount - 1) / 2) * 18;
+          entities.push(e);
+        }
+
+        if (currentMode.bombs && buffs.frenzy <= 0) {
+          const canBomb = currentMode.id === "arcade" ? waveCount >= 1 : waveCount >= 3;
+          const bombChance = currentMode.id === "arcade" ? 0.42 : (0.28 + progress * 0.28);
+          if (canBomb && Math.random() < bombChance) {
+            const bombCount = (progress > 0.55 && Math.random() < 0.32) ? 2 : 1;
+            for (let b = 0; b < bombCount; b++) {
+              entities.push(createBombEntity(margin + Math.random() * usableW));
+            }
+          }
+        }
+      }
+
+      // ===== 飞溅果汁与木板渍（原版感） =====
+      function addSplatterStain(x, y, color, radius, cutAngle) {
+        const blobs = [];
+        // 中心主斑
+        blobs.push({ dx: 0, dy: 0, r: radius * (0.45 + Math.random() * 0.25), stretch: 1.15, ang: cutAngle });
+        // 沿刀锋方向飞射出去的细长水滴痕
+        const streakCount = 4 + Math.floor(Math.random() * 4);
+        for (let i = 0; i < streakCount; i++) {
+          const dir = i % 2 === 0 ? 1 : -1;
+          const a = cutAngle + dir * (0.0 + (Math.random() - 0.5) * 0.7);
+          const dist = radius * (0.55 + Math.random() * 1.4);
+          blobs.push({
+            dx: Math.cos(a) * dist,
+            dy: Math.sin(a) * dist,
+            r: radius * (0.11 + Math.random() * 0.2),
+            stretch: 1.6 + Math.random() * 1.4,
+            ang: a
+          });
+        }
+        // 周围小卫星液滴
+        for (let i = 0; i < 10; i++) {
+          const a = Math.random() * Math.PI * 2;
+          const dist = radius * (0.65 + Math.random() * 1.85);
+          blobs.push({
+            dx: Math.cos(a) * dist,
+            dy: Math.sin(a) * dist,
+            r: radius * (0.06 + Math.random() * 0.14),
+            stretch: 1 + Math.random() * 0.35,
+            ang: a
+          });
+        }
+        stains.push({ x, y, color, blobs, life: 7.0, maxLife: 7.0 });
+        if (stains.length > 26) stains.shift();
+      }
+
+      function spawnJuiceDrops(x, y, c1, c2, vxBase, vyBase, cutAngle, count = 20, isGemini = false) {
+        const starColors = ["#4796e3", "#6e7bf2", "#a667dc", "#e86a92", "#ffffff"];
+        for (let i = 0; i < count; i++) {
+          // 优先沿切线和法线喷出，还原真实飞溅方向
+          const spread = (Math.random() - 0.5) * Math.PI * 1.6;
+          const ang = cutAngle + spread;
+          const spd = 120 + Math.random() * 340;
+          particles.push({
+            x: x + (Math.random() - 0.5) * 14,
+            y: y + (Math.random() - 0.5) * 14,
+            vx: Math.cos(ang) * spd + vxBase * 0.28,
+            vy: Math.sin(ang) * spd - 70 + vyBase * 0.15,
+            r: isGemini ? (5 + Math.random() * 7) : (3.5 + Math.random() * 6.5),
+            color: isGemini ? starColors[i % starColors.length] : (i % 4 === 0 ? c2 : c1),
+            isStar: isGemini,
+            life: 0.55 + Math.random() * 0.45,
+            maxLife: 1.0
+          });
+        }
+      }
+
+      function addSlashFlash(x, y, angle, radius, color) {
+        slashes.push({ x, y, angle, len: radius * 3.2, color, life: 0.16, maxLife: 0.16 });
+      }
+
+      // ===== 碰撞与切割 =====
+      function distToSegmentSq(px, py, x1, y1, x2, y2) {
+        const dx = x2 - x1;
+        const dy = y2 - y1;
+        const lenSq = dx * dx + dy * dy;
+        if (lenSq === 0) return (px - x1) * (px - x1) + (py - y1) * (py - y1);
+        let t = ((px - x1) * dx + (py - y1) * dy) / lenSq;
+        t = Math.max(0, Math.min(1, t));
+        return (px - (x1 + t * dx)) ** 2 + (py - (y1 + t * dy)) ** 2;
+      }
+
+      function addScore(points) {
+        const mult = buffs.double > 0 ? 2 : 1;
+        const delta = points * mult;
+        score += delta;
+
+        if (currentMode.id === "classic" && score >= nextLifeRestore) {
+          nextLifeRestore += 100;
+          if (strikes > 0) {
+            strikes -= 1;
+            floats.push({ x: width * 0.5, y: height * 0.24, text: "💯 奖励恢复一条命！", color: "#69f0ae", size: 30, vy: -55, life: 1.4, maxLife: 1.4, bold: true });
+          }
+        }
+        return delta;
+      }
+
+      function registerComboHit(x, y) {
+        if (comboTimer > 0) { comboCount += 1; comboSumX += x; comboSumY += y; }
+        else { comboCount = 1; comboSumX = x; comboSumY = y; }
+        comboTimer = 0.34;
+        if (comboCount > stats.maxCombo) stats.maxCombo = comboCount;
+      }
+
+      function flushCombo() {
+        if (comboCount >= 3) {
+          const cx = comboSumX / comboCount;
+          const cy = comboSumY / comboCount;
+          const bonus = addScore(comboCount);
+          floats.push({
+            x: Math.max(95, Math.min(width - 95, cx)),
+            y: Math.max(105, Math.min(height - 95, cy - 38)),
+            text: `${comboCount} 连击! +${bonus}`,
+            color: "#ffca28",
+            size: Math.min(46, 30 + comboCount * 3),
+            vy: -72, life: 1.08, maxLife: 1.08, bold: true
+          });
+          playComboSound(comboCount);
+          bumpScore(false);
+          updateHud();
+        }
+        comboCount = 0; comboTimer = 0;
+      }
+
+      function sliceFruitEntity(e, cutAngle) {
+        const nx = -Math.sin(cutAngle);
+        const ny = Math.cos(cutAngle);
+        const splitSpeed = 145 + Math.random() * 60;
+        const isSpec = e.kind === "special";
+        const specOrType = isSpec ? e.spec : e.type;
+        const graphicId = isSpec ? e.spec.kind : e.type.id;
+
+        for (const side of [-1, 1]) {
+          halves.push({
+            graphicId,
+            flesh: specOrType.flesh,
+            isGemini: Boolean(specOrType.isGemini),
+            isSpecial: isSpec,
+            x: e.x + nx * side * 5,
+            y: e.y + ny * side * 5,
+            vx: e.vx * 0.65 + nx * side * splitSpeed,
+            vy: e.vy * 0.5 - 92 + ny * side * 38,
+            radius: e.radius,
+            angle: e.angle,
+            cutAngle,
+            spin: 0,
+            vSpin: side * (3.0 + Math.random() * 2.8),
+            side,
+            life: 1
+          });
+        }
+
+        addSlashFlash(e.x, e.y, cutAngle, e.radius, specOrType.isGemini ? "#b8d0ff" : "#ffffff");
+        addSplatterStain(e.x, e.y, specOrType.stain, e.radius, cutAngle);
+        spawnJuiceDrops(e.x, e.y, specOrType.juice, specOrType.juice2, e.vx, e.vy, cutAngle, specOrType.isGemini ? 26 : 20, Boolean(specOrType.isGemini));
+
+        if (isSpec) {
+          const sp = e.spec;
+          stats.specialsHit += 1; stats.sliced += 1;
+          buffs[sp.kind] = Math.max(buffs[sp.kind], sp.duration);
+          if (sp.kind === "frenzy") { frenzySpawnTimer = 0.08; flashColor = "#ffd54f"; flashAlpha = 0.3; }
+          else if (sp.kind === "freeze") { flashColor = "#81d4fa"; flashAlpha = 0.34; }
+          else { flashColor = "#b388ff"; flashAlpha = 0.28; }
+          addScore(1);
+          floats.push({
+            x: e.x, y: e.y - e.radius * 0.6,
+            text: sp.kind === "frenzy" ? "🔥 狂热模式！" : sp.kind === "freeze" ? "❄️ 时间冰冻！" : "✨ 双倍得分！",
+            color: sp.flesh, size: 32, vy: -75, life: 1.25, maxLife: 1.25, bold: true
+          });
+          playSpecialSound(sp.kind);
+          shakeTime = 0.14; shakeIntensity = 5;
+          bumpScore(false); updateHud();
+          return;
+        }
+
+        stats.sliced += 1;
+        const gained = addScore(specOrType.points || 1);
+        if (specOrType.isGemini) stats.geminiHit += 1;
+        registerComboHit(e.x, e.y);
+
+        floats.push({
+          x: e.x, y: e.y - e.radius * 0.55,
+          text: specOrType.isGemini ? `✦ Gemini! +${gained}` : `+${gained}`,
+          color: specOrType.isGemini ? "#b8ceff" : (buffs.double > 0 ? "#d1c4e9" : "#fff59d"),
+          size: specOrType.isGemini ? 32 : (buffs.double > 0 ? 28 : 25),
+          vy: -88, life: specOrType.isGemini ? 1.05 : 0.72, maxLife: specOrType.isGemini ? 1.05 : 0.72,
+          bold: Boolean(specOrType.isGemini)
+        });
+
+        shakeTime = specOrType.isGemini ? 0.12 : 0.065;
+        shakeIntensity = specOrType.isGemini ? 5 : 3;
+        playSliceSound(graphicId, comboCount);
+        bumpScore(false); updateHud();
+      }
+
+      function hitBomb(e) {
+        stats.bombsHit += 1;
+        playBombSound();
+        flashColor = "#ffffff"; flashAlpha = 0.78;
+        shakeTime = 0.45; shakeIntensity = 18;
+
+        for (let i = 0; i < 36; i++) {
+          const ang = Math.random() * Math.PI * 2;
+          const spd = 120 + Math.random() * 400;
+          particles.push({
+            x: e.x, y: e.y,
+            vx: Math.cos(ang) * spd, vy: Math.sin(ang) * spd,
+            r: 4 + Math.random() * 9,
+            color: i % 3 === 0 ? "#fff59d" : i % 2 === 0 ? "#ff6d00" : "#1f1f1f",
+            isStar: false, life: 0.55 + Math.random() * 0.45, maxLife: 1.0
+          });
+        }
+
+        if (currentMode.id === "classic") {
+          entities = [];
+          endGame("切到了炸弹！");
+        } else {
+          const old = score;
+          score = Math.max(0, score - 10);
+          const diff = old - score;
+          floats.push({ x: e.x, y: e.y - 18, text: diff > 0 ? `💥 -${diff}` : "💥 砰!", color: "#ff5252", size: 38, vy: -70, life: 1.15, maxLife: 1.15, bold: true });
+          bumpScore(true); updateHud();
+        }
+      }
+
+      function hitPomegranate(e, cutAngle) {
+        if (e.hitCooldown > 0) return false;
+        e.hitCooldown = 0.095;
+        e.hits += 1;
+        e.pulse = 1;
+        stats.sliced += 1;
+        const gained = addScore(1);
+        addSlashFlash(e.x, e.y, cutAngle, e.radius * 0.9, "#ffcdd2");
+        spawnJuiceDrops(e.x, e.y, "#c62828", "#ff8a80", 0, 0, cutAngle, 12, false);
+        playSliceSound("pomegranate", e.hits);
+        floats.push({ x: e.x + (Math.random() - 0.5) * 34, y: e.y - e.radius * 0.55, text: `+${gained}`, color: "#ff8a80", size: 28, vy: -95, life: 0.65, maxLife: 0.65 });
+        shakeTime = 0.06; shakeIntensity = 4;
+        bumpScore(false); updateHud();
+
+        if (e.hits >= e.maxHits) {
+          const bonus = addScore(5);
+          spawnJuiceDrops(e.x, e.y, "#b71c1c", "#ff5252", 0, 0, cutAngle, 34, false);
+          addSplatterStain(e.x, e.y, "rgba(183, 28, 28, 0.68)", e.radius * 1.15, cutAngle);
+          floats.push({ x: e.x, y: e.y - 10, text: `石榴爆裂! +${bonus}`, color: "#ffd54f", size: 38, vy: -65, life: 1.25, maxLife: 1.25, bold: true });
+          playComboSound(5);
+          shakeTime = 0.24; shakeIntensity = 10;
+          return true;
+        }
+        return false;
+      }
+
+      function handleSliceSegment(x1, y1, x2, y2) {
+        if (state !== "playing") return;
+        const dx = x2 - x1;
+        const dy = y2 - y1;
+        const distSq = dx * dx + dy * dy;
+        if (distSq < 9) return;
+
+        playWhoosh(Math.sqrt(distSq));
+        const cutAngle = Math.atan2(dy, dx);
+        const remaining = [];
+
+        for (const e of entities) {
+          const hitFactor = e.kind === "bomb" ? 0.78 : 1.08;
+          const hitR = e.radius * hitFactor;
+          if (distToSegmentSq(e.x, e.y, x1, y1, x2, y2) <= hitR * hitR) {
+            if (e.kind === "bomb") {
+              hitBomb(e);
+              if (currentMode.id === "classic") return;
+            } else if (e.kind === "pomegranate") {
+              if (!hitPomegranate(e, cutAngle)) remaining.push(e);
+            } else {
+              sliceFruitEntity(e, cutAngle);
+            }
+          } else {
+            remaining.push(e);
+          }
+        }
+        entities = remaining;
+      }
+
+      function pushTrailPoint(x, y) {
+        trail.push({ x, y, t: performance.now() });
+        if (trail.length > 28) trail.shift();
+      }
+
+      function onPointerDown(e) {
+        if (state !== "playing") return;
+        ensureAudio();
+        activePointerId = e.pointerId;
+        lastPointer = { x: e.clientX, y: e.clientY };
+        pushTrailPoint(e.clientX, e.clientY);
+      }
+
+      function onPointerMove(e) {
+        if (state !== "playing") return;
+        if (e.pointerType !== "mouse" && e.pointerId !== activePointerId) return;
+        const x = e.clientX, y = e.clientY;
+        if (lastPointer) handleSliceSegment(lastPointer.x, lastPointer.y, x, y);
+        lastPointer = { x, y };
+        pushTrailPoint(x, y);
+      }
+
+      function onPointerUp(e) {
+        if (e.pointerId === activePointerId) {
+          activePointerId = null;
+          if (e.pointerType !== "mouse") lastPointer = null;
+        }
+      }
+
+      function onPointerLeave() { lastPointer = null; activePointerId = null; }
+
+      // ===== 主循环 =====
+      function update(dt) {
+        const now = performance.now();
+        while (trail.length > 0 && now - trail[0].t > 140) trail.shift();
+        if (flashAlpha > 0) flashAlpha = Math.max(0, flashAlpha - dt * 1.9);
+        if (shakeTime > 0) shakeTime = Math.max(0, shakeTime - dt);
+
+        if (state === "menu") {
+          menuFruitTimer -= dt;
+          if (menuFruitTimer <= 0 && entities.length < 6) {
+            entities.push(createFruitEntity(null, true));
+            menuFruitTimer = 0.72 + Math.random() * 0.55;
+          }
+          const g = getGravity();
+          entities = entities.filter((e) => {
+            e.vy += g * dt; e.x += e.vx * dt; e.y += e.vy * dt; e.angle += e.vAngle * dt;
+            return e.y - e.radius < height + 80;
+          });
+          return;
+        }
+        if (state === "paused") return;
+
+        const wasFrozen = buffs.freeze > 0;
+        let buffDirty = false, timerDirty = false;
+        if (buffs.frenzy > 0) { buffs.frenzy = Math.max(0, buffs.frenzy - dt); buffDirty = true; }
+        if (buffs.freeze > 0) { buffs.freeze = Math.max(0, buffs.freeze - dt); buffDirty = true; }
+        if (buffs.double > 0) { buffs.double = Math.max(0, buffs.double - dt); buffDirty = true; }
+
+        const timeScale = buffs.freeze > 0 ? 0.44 : 1;
+        const simDt = dt * timeScale;
+        const g = getGravity();
+
+        if (state === "playing") {
+          if (currentMode.duration > 0) {
+            if (buffs.freeze <= 0) timeLeft = Math.max(0, timeLeft - dt);
+            const whole = Math.ceil(timeLeft);
+            if (whole !== lastWholeSecond) {
+              lastWholeSecond = whole;
+              if (whole > 0 && whole <= 10) playTickSound(whole <= 5);
+              timerDirty = true;
+            }
+            if (timeLeft <= 0) {
+              endGame(currentMode.id === "zen" ? "90 秒禅模式结束" : "60 秒街机挑战结束");
+              return;
+            }
+          }
+
+          if (comboTimer > 0) {
+            comboTimer -= dt;
+            if (comboTimer <= 0) flushCombo();
+          }
+
+          if (buffs.frenzy > 0) {
+            frenzySpawnTimer -= dt;
+            if (frenzySpawnTimer <= 0) {
+              spawnSideFrenzyFruit();
+              frenzySpawnTimer = 0.24 + Math.random() * 0.14;
+            }
+          }
+
+          spawnTimer -= dt * (buffs.freeze > 0 ? 0.65 : 1);
+          if (spawnTimer <= 0 && buffs.frenzy <= 0.4) {
+            spawnWave();
+            const base =
+              currentMode.id === "zen" ? 1.85 :
+              currentMode.id === "arcade" ? 1.55 :
+              Math.max(1.05, 1.95 - Math.min(score * 0.012, 0.85));
+            spawnTimer = base + Math.random() * 0.45;
+          }
+
+          if (currentMode.specials && timeLeft > 5) {
+            specialCooldown -= dt;
+            if (specialCooldown <= 0) {
+              const pool = ["frenzy", "freeze", "double"];
+              entities.push(createSpecialEntity(pool[Math.floor(Math.random() * pool.length)]));
+              specialCooldown = 8.5 + Math.random() * 5.5;
+            }
+          }
+
+          if (currentMode.id !== "zen" || timeLeft > 12) {
+            pomegranateCooldown -= dt;
+            if (pomegranateCooldown <= 0 && !entities.some((e) => e.kind === "pomegranate")) {
+              entities.push(createPomegranateEntity());
+              pomegranateCooldown = 26 + Math.random() * 14;
+            }
+          }
+
+          // 若场上有炸弹，轻响引信滋滋声
+          if (entities.some((e) => e.kind === "bomb")) playFuseSizzle();
+        }
+
+        if (timerDirty || wasFrozen !== (buffs.freeze > 0)) {
+          buffRenderAccum = 0; updateHud();
+        } else if (buffDirty) {
+          buffRenderAccum += dt;
+          if (buffRenderAccum >= 0.08 || (buffs.frenzy === 0 && buffs.freeze === 0 && buffs.double === 0)) {
+            buffRenderAccum = 0; updateHud();
+          }
+        }
+
+        const nextEntities = [];
+        for (const e of entities) {
+          if (e.kind === "pomegranate") {
+            e.hitCooldown = Math.max(0, e.hitCooldown - dt);
+            e.pulse = Math.max(0, e.pulse - dt * 5);
+            e.angle += e.vAngle * dt;
+            if (e.phase === "rise") {
+              e.x += e.vx * dt; e.y += e.vy * dt; e.vy += g * 0.52 * dt;
+              if (e.y <= e.targetY || e.vy >= 0) { e.phase = "hover"; e.vx = 0; e.vy = 0; }
+            } else if (e.phase === "hover") {
+              e.hoverTimer -= dt;
+              e.y = e.targetY + Math.sin(now * 0.008) * 10;
+              if (e.hoverTimer <= 0) { e.phase = "fall"; e.vy = 80; }
+            } else { e.vy += g * dt; e.y += e.vy * dt; }
+            if (e.y - e.radius < height + 110) nextEntities.push(e);
+            continue;
+          }
+
+          e.vy += g * simDt; e.x += e.vx * simDt; e.y += e.vy * simDt; e.angle += e.vAngle * simDt;
+          if (e.kind === "bomb") e.fusePhase += dt * 15;
+          if (e.y - e.radius < height && e.x + e.radius > 0 && e.x - e.radius < width) e.entered = true;
+
+          const outBottom = e.entered && e.vy > 0 && e.y - e.radius > height + 26;
+          const outSide = e.fromSide && (e.x < -140 || e.x > width + 140 || e.y > height + 120);
+
+          if (outBottom || outSide) {
+            if (state === "playing" && e.kind === "fruit" && e.type.canMiss && currentMode.maxStrikes > 0 && !e.fromSide) {
+              strikes += 1; stats.misses += 1;
+              updateHud(); shakeTime = 0.2; shakeIntensity = 7; playMissSound();
+              floats.push({ x: Math.max(55, Math.min(width - 55, e.x)), y: height - 52, text: "✕ 漏掉了", color: "#ff5252", size: 24, vy: -60, life: 0.9, maxLife: 0.9 });
+              if (strikes >= currentMode.maxStrikes) {
+                entities = [];
+                endGame("漏掉了 3 个水果");
+                return;
+              }
+            }
+          } else nextEntities.push(e);
+        }
+        entities = nextEntities;
+
+        halves = halves.filter((h) => {
+          h.vy += g * 1.1 * simDt; h.x += h.vx * simDt; h.y += h.vy * simDt;
+          h.spin += h.vSpin * simDt; h.life -= dt * 0.56;
+          return h.life > 0 && h.y - h.radius < height + 140;
+        });
+
+        particles = particles.filter((p) => {
+          p.vy += g * (p.isStar ? 0.35 : 0.78) * simDt;
+          p.x += p.vx * simDt; p.y += p.vy * simDt; p.life -= dt;
+          return p.life > 0;
+        });
+
+        stains = stains.filter((s) => { s.life -= dt; return s.life > 0; });
+        slashes = slashes.filter((sl) => { sl.life -= dt; return sl.life > 0; });
+        floats = floats.filter((ft) => { ft.y += ft.vy * dt; ft.vy *= 0.95; ft.life -= dt; return ft.life > 0; });
+      }
+
+      // ===== 渲染 =====
+      function drawStains() {
+        for (const s of stains) {
+          const alpha = Math.min(1, s.life / (s.maxLife * 0.45));
+          ctx.save();
+          ctx.globalAlpha = alpha;
+          ctx.translate(s.x, s.y);
+          ctx.fillStyle = s.color;
+          for (const b of s.blobs) {
+            ctx.save();
+            ctx.translate(b.dx, b.dy);
+            ctx.rotate(b.ang);
+            ctx.beginPath();
+            ctx.ellipse(0, 0, b.r * b.stretch, b.r, 0, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.restore();
+          }
+          ctx.restore();
+        }
+      }
+
+      function drawBomb(e) {
+        const r = e.radius;
+        ctx.save();
+        ctx.translate(e.x, e.y);
+
+        const pulse = 0.5 + 0.5 * Math.sin(e.fusePhase);
+        ctx.beginPath();
+        ctx.arc(0, 0, r * (1.08 + pulse * 0.14), 0, Math.PI * 2);
+        ctx.strokeStyle = `rgba(255, 65, 54, ${0.3 + pulse * 0.45})`;
+        ctx.lineWidth = 3;
+        ctx.stroke();
+
+        ctx.rotate(e.angle);
+        ctx.save();
+        ctx.shadowColor = "rgba(0,0,0,0.58)";
+        ctx.shadowBlur = 16; ctx.shadowOffsetY = 8;
+        const grad = ctx.createRadialGradient(-r * 0.35, -r * 0.35, r * 0.08, 0, 0, r);
+        grad.addColorStop(0, "#707070");
+        grad.addColorStop(0.32, "#282828");
+        grad.addColorStop(1, "#0b0b0b");
+        ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.fillStyle = grad; ctx.fill();
+        ctx.restore();
+
+        ctx.fillStyle = "#5a5a5a";
+        ctx.fillRect(-r * 0.24, -r * 1.12, r * 0.48, r * 0.22);
+
+        ctx.beginPath();
+        ctx.moveTo(0, -r * 1.1);
+        ctx.quadraticCurveTo(r * 0.35, -r * 1.48, r * 0.62, -r * 1.28);
+        ctx.strokeStyle = "#b08968"; ctx.lineWidth = 4; ctx.stroke();
+
+        const sx = r * 0.62, sy = -r * 1.28;
+        const sparkR = 5.5 + pulse * 6.5;
+        const sg = ctx.createRadialGradient(sx, sy, 1, sx, sy, sparkR * 1.9);
+        sg.addColorStop(0, "#ffffff");
+        sg.addColorStop(0.45, "#ffd54f");
+        sg.addColorStop(1, "rgba(255, 87, 34, 0)");
+        ctx.fillStyle = sg;
+        ctx.beginPath(); ctx.arc(sx, sy, sparkR * 1.9, 0, Math.PI * 2); ctx.fill();
+
+        // 危险红叉
+        ctx.strokeStyle = "rgba(255, 82, 82, 0.9)";
+        ctx.lineWidth = 5; ctx.lineCap = "round";
+        const d = r * 0.32;
+        ctx.beginPath();
+        ctx.moveTo(-d, -d * 0.65); ctx.lineTo(d, d * 0.95);
+        ctx.moveTo(d, -d * 0.65); ctx.lineTo(-d, d * 0.95);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      function drawSpecial(e) {
+        ctx.save();
+        ctx.translate(e.x, e.y);
+        const pulse = 0.5 + 0.5 * Math.sin(performance.now() * 0.012);
+        ctx.shadowColor = e.spec.glow;
+        ctx.shadowBlur = 22 + pulse * 14;
+        ctx.beginPath();
+        ctx.arc(0, 0, e.radius * (1.06 + pulse * 0.14), 0, Math.PI * 2);
+        ctx.strokeStyle = e.spec.flesh;
+        ctx.lineWidth = 3;
+        ctx.globalAlpha = 0.55 + pulse * 0.35;
+        ctx.stroke();
+        ctx.globalAlpha = 1;
+
+        ctx.save();
+        ctx.rotate(e.angle);
+        ctx.shadowBlur = 0;
+        drawFruitGraphic(ctx, e.spec.kind, e.radius, false);
+        ctx.restore();
+
+        ctx.font = `900 15px "PingFang SC", "Microsoft YaHei", sans-serif`;
+        ctx.textAlign = "center"; ctx.textBaseline = "middle";
+        ctx.lineWidth = 4; ctx.strokeStyle = "rgba(0,0,0,0.78)";
+        ctx.strokeText(e.spec.label, 0, -e.radius - 12);
+        ctx.fillStyle = "#ffffff";
+        ctx.fillText(e.spec.label, 0, -e.radius - 12);
+        ctx.restore();
+      }
+
+      function drawPomegranateBoss(e) {
+        ctx.save();
+        ctx.translate(e.x, e.y);
+        const scale = 1 + e.pulse * 0.16;
+        ctx.scale(scale, scale);
+
+        ctx.beginPath();
+        ctx.arc(0, 0, e.radius * 1.18, 0, Math.PI * 2);
+        ctx.strokeStyle = "rgba(255, 213, 79, 0.78)";
+        ctx.lineWidth = 4; ctx.setLineDash([10, 7]); ctx.stroke(); ctx.setLineDash([]);
+
+        ctx.save();
+        ctx.rotate(e.angle);
+        drawFruitGraphic(ctx, "pomegranate", e.radius, e.hits > 0);
+        ctx.restore();
+
+        ctx.font = `900 17px "PingFang SC", "Microsoft YaHei", sans-serif`;
+        ctx.textAlign = "center"; ctx.textBaseline = "middle";
+        ctx.lineWidth = 4; ctx.strokeStyle = "rgba(0,0,0,0.82)";
+        const label = e.phase === "hover" ? `狂切石榴! ${e.hits}/${e.maxHits}` : "超级石榴!";
+        ctx.strokeText(label, 0, -e.radius - 20);
+        ctx.fillStyle = "#ffd54f";
+        ctx.fillText(label, 0, -e.radius - 20);
+        ctx.restore();
+      }
+
+      function drawHalf(h) {
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, Math.min(1, h.life * 1.25));
+        ctx.translate(h.x, h.y);
+        ctx.rotate(h.cutAngle + h.spin);
+
+        ctx.beginPath();
+        const pad = h.radius * 1.7;
+        if (h.side === -1) ctx.rect(-pad, -pad, pad * 2, pad);
+        else ctx.rect(-pad, 0, pad * 2, pad);
+        ctx.clip();
+
+        ctx.save();
+        ctx.rotate(h.angle - h.cutAngle);
+        drawFruitGraphic(ctx, h.graphicId, h.radius, true);
+        ctx.restore();
+
+        // 切口亮边
+        ctx.beginPath();
+        ctx.moveTo(-h.radius * 1.05, 0);
+        ctx.lineTo(h.radius * 1.05, 0);
+        ctx.lineWidth = h.isGemini ? 5 : 4;
+        ctx.strokeStyle = h.isGemini ? "#c6d8ff" : h.flesh;
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // 水滴状果汁粒子（沿速度方向拉伸）
+      function drawParticles() {
+        for (const p of particles) {
+          const alpha = Math.max(0, p.life / p.maxLife);
+          ctx.save();
+          ctx.globalAlpha = alpha;
+          ctx.translate(p.x, p.y);
+          if (p.isStar) {
+            ctx.rotate(Math.atan2(p.vy, p.vx));
+            ctx.fillStyle = p.color;
+            traceGeminiStar(ctx, p.r * (0.7 + alpha * 0.5));
+            ctx.fill();
+          } else {
+            const ang = Math.atan2(p.vy, p.vx);
+            const spd = Math.hypot(p.vx, p.vy);
+            const stretch = Math.min(2.2, 1 + spd / 360);
+            ctx.rotate(ang);
+            ctx.fillStyle = p.color;
+            ctx.beginPath();
+            ctx.ellipse(0, 0, p.r * stretch, p.r * 0.85, 0, 0, Math.PI * 2);
+            ctx.fill();
+            // 小高光点显得更水润
+            ctx.fillStyle = "rgba(255,255,255,0.45)";
+            ctx.beginPath();
+            ctx.arc(p.r * 0.25, -p.r * 0.25, p.r * 0.28, 0, Math.PI * 2);
+            ctx.fill();
+          }
+          ctx.restore();
+        }
+      }
+
+      function drawSlashes() {
+        for (const sl of slashes) {
+          const r = Math.max(0, sl.life / sl.maxLife);
+          ctx.save();
+          ctx.translate(sl.x, sl.y);
+          ctx.rotate(sl.angle);
+          ctx.globalAlpha = r;
+          const l = sl.len * (0.65 + (1 - r) * 0.5);
+          const w = 10 * r;
+          ctx.fillStyle = sl.color;
+          ctx.beginPath();
+          ctx.moveTo(-l * 0.5, 0);
+          ctx.quadraticCurveTo(0, -w, l * 0.5, 0);
+          ctx.quadraticCurveTo(0, w, -l * 0.5, 0);
+          ctx.fill();
+          ctx.restore();
+        }
+      }
+
+      function drawTrail() {
+        if (trail.length < 2) return;
+        const now = performance.now();
+        const outer =
+          buffs.freeze > 0 ? "128, 222, 255" :
+          buffs.frenzy > 0 ? "255, 202, 40" :
+          buffs.double > 0 ? "179, 136, 255" :
+                             "200, 240, 255";
+
+        for (let i = 1; i < trail.length; i++) {
+          const p0 = trail[i - 1], p1 = trail[i];
+          const alpha = Math.max(0, 1 - (now - p1.t) / 140);
+          if (alpha <= 0) continue;
+          const f = i / trail.length;
+
+          ctx.beginPath(); ctx.moveTo(p0.x, p0.y); ctx.lineTo(p1.x, p1.y);
+          ctx.strokeStyle = `rgba(${outer}, ${alpha * 0.62})`;
+          ctx.lineWidth = (4 + 16 * f) * alpha; ctx.lineCap = "round"; ctx.stroke();
+
+          ctx.beginPath(); ctx.moveTo(p0.x, p0.y); ctx.lineTo(p1.x, p1.y);
+          ctx.strokeStyle = `rgba(255, 255, 255, ${alpha * 0.96})`;
+          ctx.lineWidth = (2 + 6.5 * f) * alpha; ctx.lineCap = "round"; ctx.stroke();
+        }
+      }
+
+      function drawFloats() {
+        for (const ft of floats) {
+          const r = Math.max(0, ft.life / ft.maxLife);
+          ctx.save();
+          ctx.globalAlpha = Math.min(1, r * 1.4);
+          ctx.font = `${ft.bold ? "italic " : ""}900 ${ft.size}px "PingFang SC", "Microsoft YaHei", sans-serif`;
+          ctx.textAlign = "center"; ctx.textBaseline = "middle";
+          ctx.lineWidth = 5; ctx.strokeStyle = "rgba(0, 0, 0, 0.72)";
+          ctx.strokeText(ft.text, ft.x, ft.y);
+          ctx.fillStyle = ft.color;
+          ctx.fillText(ft.text, ft.x, ft.y);
+          ctx.restore();
+        }
+      }
+
+      function drawBuffBorders() {
+        if (buffs.freeze > 0) {
+          ctx.save();
+          ctx.strokeStyle = `rgba(129, 212, 250, ${0.42 + 0.2 * Math.sin(performance.now() * 0.006)})`;
+          ctx.lineWidth = 18; ctx.strokeRect(0, 0, width, height);
+          ctx.fillStyle = "rgba(79, 195, 247, 0.09)"; ctx.fillRect(0, 0, width, height);
+          ctx.restore();
+        }
+        if (buffs.frenzy > 0) {
+          ctx.save();
+          ctx.strokeStyle = `rgba(255, 193, 7, ${0.45 + 0.25 * Math.sin(performance.now() * 0.015)})`;
+          ctx.lineWidth = 16; ctx.strokeRect(0, 0, width, height);
+          ctx.restore();
+        }
+        if (buffs.double > 0) {
+          ctx.save();
+          ctx.strokeStyle = `rgba(124, 77, 255, ${0.32 + 0.16 * Math.sin(performance.now() * 0.01)})`;
+          ctx.lineWidth = 12; ctx.strokeRect(0, 0, width, height);
+          ctx.restore();
+        }
+      }
+
+      function render() {
+        ctx.save();
+        if (shakeTime > 0) {
+          const mag = shakeIntensity * (shakeTime / 0.28);
+          ctx.translate((Math.random() - 0.5) * mag * 2, (Math.random() - 0.5) * mag * 2);
+        }
+
+        ctx.drawImage(bgCanvas, 0, 0, width, height);
+        drawStains();
+        drawParticles();
+        for (const h of halves) drawHalf(h);
+        for (const e of entities) {
+          if (e.kind === "bomb") drawBomb(e);
+          else if (e.kind === "special") drawSpecial(e);
+          else if (e.kind === "pomegranate") drawPomegranateBoss(e);
+          else {
+            ctx.save();
+            ctx.translate(e.x, e.y);
+            if (e.type.isGemini) {
+              ctx.shadowColor = "rgba(110, 142, 251, 0.65)";
+              ctx.shadowBlur = 22;
+              ctx.shadowOffsetY = 0;
+            } else {
+              // 单层柔和投影，避免果皮纹理细节重复叠加阴影
+              ctx.fillStyle = "rgba(0, 0, 0, 0.28)";
+              ctx.beginPath();
+              ctx.ellipse(0, e.radius * 0.16, e.radius * 0.88, e.radius * 0.82, 0, 0, Math.PI * 2);
+              ctx.fill();
+            }
+            ctx.rotate(e.angle);
+            drawFruitGraphic(ctx, e.type.id, e.radius, false);
+            ctx.restore();
+          }
+        }
+        drawSlashes();
+        drawTrail();
+        drawFloats();
+        drawBuffBorders();
+
+        if (flashAlpha > 0) {
+          ctx.fillStyle = flashColor; ctx.globalAlpha = flashAlpha;
+          ctx.fillRect(0, 0, width, height); ctx.globalAlpha = 1;
+        }
+        ctx.restore();
+      }
+
+      function loop(ts) {
+        if (!lastFrameTime) lastFrameTime = ts;
+        const dt = Math.min(0.05, Math.max(0.001, (ts - lastFrameTime) / 1000));
+        lastFrameTime = ts;
+        update(dt);
+        render();
+        requestAnimationFrame(loop);
+      }
+
+      window.addEventListener("resize", resize);
+      window.addEventListener("blur", onPointerLeave);
+      window.addEventListener("keydown", (e) => {
+        if (e.key === "Escape" || e.key.toLowerCase() === "p") {
+          if (state === "playing" || state === "paused") togglePause();
+        } else if (e.key === " " && state === "gameover") {
+          e.preventDefault();
+          startGame(currentMode.id);
+        }
+      });
+
+      canvas.addEventListener("pointerdown", onPointerDown);
+      canvas.addEventListener("pointermove", onPointerMove);
+      window.addEventListener("pointerup", onPointerUp);
+      window.addEventListener("pointercancel", onPointerUp);
+      canvas.addEventListener("pointerleave", onPointerLeave);
+
+      document.querySelectorAll(".mode-card").forEach((btn) => btn.addEventListener("click", () => startGame(btn.dataset.mode)));
+      pauseBtn.addEventListener("click", togglePause);
+      resumeBtn.addEventListener("click", togglePause);
+      pauseRestartBtn.addEventListener("click", () => startGame(currentMode.id));
+      pauseMenuBtn.addEventListener("click", showMenu);
+      restartBtn.addEventListener("click", () => startGame(currentMode.id));
+      menuBtn.addEventListener("click", showMenu);
+      soundBtn.addEventListener("click", () => {
+        soundEnabled = !soundEnabled;
+        soundBtn.textContent = soundEnabled ? "🔊" : "🔇";
+      });
+
+      resize();
+      showMenu();
+      requestAnimationFrame(loop);
+    })();
+  </script>
+</body>
+</html>
